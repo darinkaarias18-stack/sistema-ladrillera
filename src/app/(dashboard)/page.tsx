@@ -588,9 +588,13 @@ export default function DashboardPage() {
     <>
       <Header title="Dashboard General de Operaciones & Producción" />
 
-      <div className="p-4 sm:p-6 space-y-6 max-w-7xl mx-auto">
+      <div className="p-4 sm:p-6 space-y-6 max-w-7xl mx-auto print:p-0 print:max-w-none print:space-y-4">
         {/* Banner de Bienvenida y Estado de Planta */}
-        <div className="bg-gradient-to-r from-slate-900 via-slate-800 to-orange-950 p-6 rounded-2xl text-white shadow-md flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+        <div
+          className={`bg-gradient-to-r from-slate-900 via-slate-800 to-orange-950 p-6 rounded-2xl text-white shadow-md flex flex-col md:flex-row items-start md:items-center justify-between gap-4 ${
+            dashboardView === "reportes" ? "print:hidden" : ""
+          }`}
+        >
           <div>
             <div className="flex items-center gap-2">
               <span className="px-2.5 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wider bg-orange-500/20 text-orange-400 border border-orange-500/30">
@@ -622,7 +626,7 @@ export default function DashboardPage() {
         </div>
 
         {/* Selector de Vista del Dashboard: Operativo vs Reportes & Analítica */}
-        <div className="bg-white p-2 rounded-2xl border border-slate-200/80 shadow-xs flex flex-wrap items-center justify-between gap-3">
+        <div className="bg-white p-2 rounded-2xl border border-slate-200/80 shadow-xs flex flex-wrap items-center justify-between gap-3 print:hidden">
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"

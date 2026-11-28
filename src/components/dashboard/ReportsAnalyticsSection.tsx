@@ -176,7 +176,10 @@ export function ReportsAnalyticsSection({
 
   // Agrupación de flujo de caja por fecha para gráfico
   const cashFlowByDate = useMemo(() => {
-    const datesMap = new Map<string, { fecha: string; ingresos: number; egresos: number; saldo: number }>();
+    const datesMap = new Map<
+      string,
+      { fecha: string; fechaCompleta: string; ingresos: number; egresos: number; saldo: number }
+    >();
 
     // Ordenar de más antiguo a más reciente
     const sorted = [...filteredCashLedger].sort((a, b) => a.movement_date.localeCompare(b.movement_date));
@@ -184,7 +187,7 @@ export function ReportsAnalyticsSection({
     sorted.forEach((e) => {
       const d = e.movement_date;
       if (!datesMap.has(d)) {
-        datesMap.set(d, { fecha: d.slice(5), ingresos: 0, egresos: 0, saldo: 0 });
+        datesMap.set(d, { fecha: d.slice(5), fechaCompleta: d, ingresos: 0, egresos: 0, saldo: 0 });
       }
       const item = datesMap.get(d)!;
       if (e.amount > 0) {
@@ -197,6 +200,16 @@ export function ReportsAnalyticsSection({
 
     return Array.from(datesMap.values());
   }, [filteredCashLedger]);
+
+  const periodBadgeLabel = useMemo(() => {
+    if (filterType !== "all") return filterSummaryText;
+    if (cashFlowByDate.length === 0) return filterSummaryText;
+    const firstMonth = formatMonthName(cashFlowByDate[0].fechaCompleta.slice(0, 7));
+    const lastMonth = formatMonthName(
+      cashFlowByDate[cashFlowByDate.length - 1].fechaCompleta.slice(0, 7)
+    );
+    return firstMonth === lastMonth ? firstMonth : `${firstMonth} – ${lastMonth}`;
+  }, [filterType, filterSummaryText, cashFlowByDate]);
 
   // ==========================================
   // 2. CÁLCULOS DE VENTAS & DÍA CON MÁS VENTAS
@@ -382,9 +395,37 @@ export function ReportsAnalyticsSection({
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 print:space-y-4">
+      <style jsx global>{`
+        @media print {
+          @page {
+            size: letter portrait;
+            margin: 12mm;
+          }
+          body {
+            background: #ffffff !important;
+          }
+        }
+      `}</style>
+
+      {/* Encabezado limpio exclusivo para impresión */}
+      <div className="hidden print:flex items-end justify-between border-b-2 border-slate-800 pb-3 mb-4">
+        <div>
+          <p className="text-[10px] font-bold uppercase tracking-widest text-slate-500">
+            INCEGUA S.R.L. · Sistema de Gestión Industrial
+          </p>
+          <h1 className="text-lg font-black text-slate-900 mt-0.5">
+            Centro de Inteligencia y Reportes Financieros
+          </h1>
+        </div>
+        <div className="text-right text-[11px] text-slate-600">
+          <div className="font-bold text-slate-900">Período: {periodBadgeLabel}</div>
+          <div>Emitido: {new Date().toLocaleDateString("es-BO")}</div>
+        </div>
+      </div>
+
         {/* Barra Superior de Control y Filtros */}
-        <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/80 shadow-xs space-y-4">
+        <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/80 shadow-xs space-y-4 print:hidden">
           <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
             <div>
               <div className="flex items-center gap-2">
@@ -540,7 +581,7 @@ export function ReportsAnalyticsSection({
         </div>
 
         {/* Pestañas de Navegación de Reportes */}
-        <div className="flex border-b border-slate-200 overflow-x-auto scrollbar-none gap-2 pb-1">
+        <div className="flex border-b border-slate-200 overflow-x-auto scrollbar-none gap-2 pb-1 print:hidden">
           <button
             onClick={() => setActiveTab("libro")}
             className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${
@@ -608,77 +649,87 @@ export function ReportsAnalyticsSection({
         {activeTab === "libro" && (
           <div className="space-y-6">
             {/* Tarjetas KPI Financieras */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 print:grid-cols-4 gap-4 print:gap-3">
+              <div className="bg-white p-5 print:p-3 rounded-2xl print:rounded-xl border border-slate-200/80 shadow-xs print:shadow-none">
                 <div className="flex items-center justify-between text-slate-500">
-                  <span className="text-xs font-bold uppercase tracking-wider">Total Ventas (Ingresos)</span>
-                  <div className="w-8 h-8 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center">
+                  <span className="text-xs print:text-[10px] font-bold uppercase tracking-wider">Total Ventas (Ingresos)</span>
+                  <div className="w-8 h-8 print:hidden rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center">
                     <ArrowUpRight className="w-4 h-4" />
                   </div>
                 </div>
-                <div className="mt-3">
-                  <div className="text-2xl font-black text-slate-900">
+                <div className="mt-3 print:mt-1.5">
+                  <div className="text-2xl print:text-base font-black text-slate-900">
                     Bs. {totalIngresos.toLocaleString("es-BO", { minimumFractionDigits: 2 })}
                   </div>
-                  <p className="text-[11px] text-emerald-600 font-semibold mt-1 flex items-center gap-1">
-                    <CheckCircle2 className="w-3.5 h-3.5" />
-                    Facturación acumulada
+                  <p className="text-[11px] print:text-[10px] text-emerald-600 font-semibold mt-1 flex items-center gap-1">
+                    <CheckCircle2 className="w-3.5 h-3.5 print:hidden" />
+                    Cobros efectivos ingresados
                   </p>
                 </div>
               </div>
 
-              <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs">
+              <div className="bg-white p-5 print:p-3 rounded-2xl print:rounded-xl border border-slate-200/80 shadow-xs print:shadow-none">
                 <div className="flex items-center justify-between text-slate-500">
-                  <span className="text-xs font-bold uppercase tracking-wider">Total Compras & Gastos</span>
-                  <div className="w-8 h-8 rounded-lg bg-rose-100 text-rose-700 flex items-center justify-center">
+                  <span className="text-xs print:text-[10px] font-bold uppercase tracking-wider">Total Compras & Gastos</span>
+                  <div className="w-8 h-8 print:hidden rounded-lg bg-rose-100 text-rose-700 flex items-center justify-center">
                     <ArrowDownRight className="w-4 h-4" />
                   </div>
                 </div>
-                <div className="mt-3">
-                  <div className="text-2xl font-black text-slate-900">
+                <div className="mt-3 print:mt-1.5">
+                  <div className="text-2xl print:text-base font-black text-slate-900">
                     Bs. {totalEgresos.toLocaleString("es-BO", { minimumFractionDigits: 2 })}
                   </div>
-                  <p className="text-[11px] text-rose-600 font-semibold mt-1">
+                  <p className="text-[11px] print:text-[10px] text-rose-600 font-semibold mt-1">
                     Insumos, combustible, planillas y mtto.
                   </p>
                 </div>
               </div>
 
-              <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs">
+              <div className="bg-white p-5 print:p-3 rounded-2xl print:rounded-xl border border-slate-200/80 shadow-xs print:shadow-none">
                 <div className="flex items-center justify-between text-slate-500">
-                  <span className="text-xs font-bold uppercase tracking-wider">Saldo Neto Operativo</span>
-                  <div className="w-8 h-8 rounded-lg bg-orange-100 text-orange-700 flex items-center justify-center">
+                  <span className="text-xs print:text-[10px] font-bold uppercase tracking-wider">Saldo Neto Operativo</span>
+                  <div className="w-8 h-8 print:hidden rounded-lg bg-orange-100 text-orange-700 flex items-center justify-center">
                     <DollarSign className="w-4 h-4" />
                   </div>
                 </div>
-                <div className="mt-3">
-                  <div className="text-2xl font-black text-emerald-600">
+                <div className="mt-3 print:mt-1.5">
+                  <div className="text-2xl print:text-base font-black text-emerald-600">
                     Bs. {saldoNeto.toLocaleString("es-BO", { minimumFractionDigits: 2 })}
                   </div>
-                  <p className="text-[11px] text-slate-500 mt-1">Utilidad neta generada en el período</p>
+                  <p className="text-[11px] print:text-[10px] text-slate-500 mt-1">Utilidad neta generada en el período</p>
                 </div>
               </div>
 
-              <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs">
+              <div className="bg-white p-5 print:p-3 rounded-2xl print:rounded-xl border border-slate-200/80 shadow-xs print:shadow-none">
                 <div className="flex items-center justify-between text-slate-500">
-                  <span className="text-xs font-bold uppercase tracking-wider">Margen Neto %</span>
-                  <div className="w-8 h-8 rounded-lg bg-indigo-100 text-indigo-700 flex items-center justify-center">
+                  <span className="text-xs print:text-[10px] font-bold uppercase tracking-wider">Margen Neto %</span>
+                  <div className="w-8 h-8 print:hidden rounded-lg bg-indigo-100 text-indigo-700 flex items-center justify-center">
                     <TrendingUp className="w-4 h-4" />
                   </div>
                 </div>
-                <div className="mt-3">
-                  <div className="text-2xl font-black text-slate-900">{margenNetoPct}%</div>
-                  <p className="text-[11px] text-indigo-600 font-semibold mt-1">Rentabilidad sobre ventas</p>
+                <div className="mt-3 print:mt-1.5">
+                  <div className="text-2xl print:text-base font-black text-slate-900">{margenNetoPct}%</div>
+                  <p className="text-[11px] print:text-[10px] text-indigo-600 font-semibold mt-1">Rentabilidad sobre ventas</p>
                 </div>
               </div>
             </div>
 
             {/* Gráfico Comparativo: Entradas vs Salidas */}
-            <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs">
-              <div className="flex items-center justify-between mb-4">
+            <div className="bg-white p-5 print:p-4 rounded-2xl print:rounded-xl border border-slate-200/80 shadow-xs print:shadow-none print:break-inside-avoid">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
                 <div>
-                  <h4 className="font-bold text-slate-800 text-sm">Flujo de Caja: Ingresos vs Egresos Diarios</h4>
-                  <p className="text-xs text-slate-500">Comparativa cronológica de ventas cobradas vs pagos efectuados</p>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h4 className="font-bold text-slate-800 text-sm">
+                      Flujo de Caja: Ingresos vs Egresos Diarios
+                    </h4>
+                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-700 border border-slate-200">
+                      <Calendar className="w-3 h-3 text-orange-600" />
+                      Período: {periodBadgeLabel}
+                    </span>
+                  </div>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Comparativa cronológica de ventas cobradas vs pagos efectuados
+                  </p>
                 </div>
                 <div className="flex items-center gap-4 text-xs font-semibold">
                   <div className="flex items-center gap-1.5">
@@ -697,10 +748,30 @@ export function ReportsAnalyticsSection({
                   <BarChart data={cashFlowByDate}>
                     <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#F1F5F9" />
                     <XAxis dataKey="fecha" stroke="#64748B" fontSize={12} />
-                    <YAxis stroke="#64748B" fontSize={12} />
+                    <YAxis
+                      stroke="#64748B"
+                      fontSize={11}
+                      width={86}
+                      tickFormatter={(val) =>
+                        `Bs. ${Number(val ?? 0).toLocaleString("es-BO", { maximumFractionDigits: 0 })}`
+                      }
+                    />
                     <Tooltip
-                      formatter={(value) => [
-                        `Bs. ${Number(value).toLocaleString("es-BO", { minimumFractionDigits: 2 })}`
+                      labelFormatter={(_label, payload) => {
+                        const fullDate = payload?.[0]?.payload?.fechaCompleta as string | undefined;
+                        if (!fullDate) return `Fecha: ${String(_label)}`;
+                        return `Fecha: ${new Date(`${fullDate}T12:00:00`).toLocaleDateString("es-BO", {
+                          day: "2-digit",
+                          month: "2-digit",
+                          year: "numeric",
+                        })}`;
+                      }}
+                      formatter={(value, name) => [
+                        `Bs. ${Number(value ?? 0).toLocaleString("es-BO", {
+                          minimumFractionDigits: 2,
+                          maximumFractionDigits: 2,
+                        })}`,
+                        name,
                       ]}
                     />
                     <Bar dataKey="ingresos" name="Ingresos" fill="#10B981" radius={[4, 4, 0, 0]} />
