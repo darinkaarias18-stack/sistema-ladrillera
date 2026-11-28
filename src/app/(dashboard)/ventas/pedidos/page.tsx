@@ -289,9 +289,15 @@ export default function PedidosPage() {
       status: "pendiente",
       delivery_date: data.deliveryDate,
       delivery_type: data.deliveryType,
-      delivery_address: data.deliveryAddress,
+      delivery_address:
+        data.deliveryType === "fabrica" || data.deliveryType === "recojo"
+          ? undefined
+          : data.deliveryAddress?.trim() || undefined,
       contact_phone: data.contactPhone,
-      driver_id: data.deliveryType === 'envio' ? data.driverId : undefined,
+      driver_id:
+        data.deliveryType === "obra" || data.deliveryType === "envio" || data.deliveryType === "exportacion"
+          ? data.driverId || undefined
+          : undefined,
       notes: data.notes,
       items: cartItems.map(item => ({
         id: `item-${Date.now()}-${Math.random()}`,
@@ -690,11 +696,10 @@ export default function PedidosPage() {
                 <tr className="bg-slate-50 border-b border-slate-200 text-slate-500 font-semibold uppercase">
                   <th className="p-3.5">ID Pedido</th>
                   <th className="p-3.5">Cliente</th>
-                  <th className="p-3.5">Productos Reservados</th>
+                  <th className="p-3.5">Productos & Disponibilidad</th>
                   <th className="p-3.5">Fecha Entrega</th>
-                  <th className="p-3.5 text-center">Entrega</th>
-                  <th className="p-3.5">Chofer</th>
-                  <th className="p-3.5">Total</th>
+                  <th className="p-3.5 text-center">Modalidad</th>
+                  <th className="p-3.5">Total & Cobro</th>
                   <th className="p-3.5 text-center">Estado</th>
                   <th className="p-3.5 text-center">Acciones</th>
                 </tr>
@@ -702,7 +707,7 @@ export default function PedidosPage() {
               <tbody className="divide-y divide-slate-100">
                 {paginated.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="p-8 text-center text-slate-400">
+                    <td colSpan={8} className="p-8 text-center text-slate-400">
                       No se encontraron pedidos registrados.
                     </td>
                   </tr>
@@ -753,15 +758,25 @@ export default function PedidosPage() {
                           ))}
                           {(() => {
                             const op = getOrderOpStatus(order);
+                            if (op === "entregado") {
+                              return (
+                                <div className="mt-1 inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-slate-100 text-slate-600 border border-slate-200">
+                                  <span>✓ Lote entregado</span>
+                                </div>
+                              );
+                            }
                             if (op !== "por_producir" && op !== "listo_en_bodega") return null;
                             const traffic = getPhysicalStockTrafficLight(order);
                             return traffic.ok ? (
                               <div className="mt-1 inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                                <span>✓ Stock disponible en bodega: {traffic.actual.toLocaleString("es-BO")} un.</span>
+                                <span>🟢 Stock asignado ({traffic.actual.toLocaleString("es-BO")} disp.)</span>
                               </div>
                             ) : (
-                              <div className="mt-1 inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-rose-50 text-rose-700 border border-rose-200">
-                                <span>⚠ Faltan {traffic.missing.toLocaleString("es-BO")} un. en bodega — Stock actual: {traffic.actual.toLocaleString("es-BO")} un.</span>
+                              <div
+                                className="mt-1 inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-200"
+                                title={`Stock actual en bodega: ${traffic.actual.toLocaleString("es-BO")} un.`}
+                              >
+                                <span>🟠 Por producir: faltan {traffic.missing.toLocaleString("es-BO")} un.</span>
                               </div>
                             );
                           })()}
@@ -792,11 +807,6 @@ export default function PedidosPage() {
                             </div>
                           )}
                         </td>
-                        <td className="p-3.5 text-slate-600 font-medium">
-                          {order.delivery_type === 'obra' || order.delivery_type === 'envio' || order.delivery_type === 'exportacion'
-                            ? (order.driver?.full_name || 'No asignado')
-                            : '-'}
-                        </td>
                         <td className="p-3.5">
                           <div className="font-bold text-slate-900">
                             Bs. {finalAmount.toLocaleString("es-BO", { minimumFractionDigits: 2 })}
@@ -818,7 +828,7 @@ export default function PedidosPage() {
                               {order.city ? order.city : "Tarifa base"}
                             </div>
                           )}
-                          {/* Etiqueta compacta de Pago / Saldo */}
+                          {/* Estado de Pago y Saldo Pendiente */}
                           {(() => {
                             const payStatus = order.payment_status || (order.status === "vendido" ? "pagado" : "por_cobrar");
                             const paid = order.amount_paid ?? (payStatus === "pagado" ? finalAmount : 0);
@@ -827,24 +837,31 @@ export default function PedidosPage() {
                             if (payStatus === "pagado") {
                               return (
                                 <span className="inline-block mt-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
-                                  Pagado
+                                  Pagado 100%
                                 </span>
                               );
                             }
                             if (payStatus === "anticipo") {
                               return (
-                                <span
-                                  className="inline-block mt-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200"
-                                  title={`Saldo pendiente: Bs. ${balance.toLocaleString("es-BO", { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`}
-                                >
-                                  Anticipo Bs. {paid.toLocaleString("es-BO", { minimumFractionDigits: 0, maximumFractionDigits: 2 })}
-                                </span>
+                                <div className="mt-1 space-y-0.5">
+                                  <span className="inline-block px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200">
+                                    Con Anticipo: Bs. {paid.toLocaleString("es-BO", { minimumFractionDigits: 0, maximumFractionDigits: 2 })}
+                                  </span>
+                                  <div className="text-[10px] font-semibold text-amber-700">
+                                    Saldo: Bs. {balance.toLocaleString("es-BO", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                                  </div>
+                                </div>
                               );
                             }
                             return (
-                              <span className="inline-block mt-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-rose-50 text-rose-700 border border-rose-200">
-                                Por cobrar
-                              </span>
+                              <div className="mt-1 space-y-0.5">
+                                <span className="inline-block px-1.5 py-0.5 rounded text-[10px] font-bold bg-rose-50 text-rose-700 border border-rose-200">
+                                  Por Cobrar
+                                </span>
+                                <div className="text-[10px] font-semibold text-rose-700">
+                                  Saldo: Bs. {finalAmount.toLocaleString("es-BO", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                                </div>
+                              </div>
                             );
                           })()}
                         </td>
@@ -1048,15 +1065,18 @@ export default function PedidosPage() {
                                   </div>
                                   {payStatus === "pagado" ? (
                                     <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
-                                      Pagado
+                                      Pagado 100%
                                     </span>
                                   ) : payStatus === "anticipo" ? (
-                                    <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200">
-                                      Anticipo Bs. {paid.toLocaleString("es-BO", { maximumFractionDigits: 0 })}
+                                    <span
+                                      className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200"
+                                      title={`Saldo pendiente: Bs. ${Math.max(0, finalAmount - paid).toLocaleString("es-BO", { minimumFractionDigits: 2 })}`}
+                                    >
+                                      Anticipo · Saldo Bs. {Math.max(0, finalAmount - paid).toLocaleString("es-BO", { maximumFractionDigits: 0 })}
                                     </span>
                                   ) : (
                                     <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-rose-50 text-rose-700 border border-rose-200">
-                                      Por cobrar
+                                      Por Cobrar · Bs. {finalAmount.toLocaleString("es-BO", { maximumFractionDigits: 0 })}
                                     </span>
                                   )}
                                 </div>
@@ -1093,12 +1113,12 @@ export default function PedidosPage() {
                                     className={`px-2 py-1 rounded text-[10px] font-bold border ${
                                       traffic.ok
                                         ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                                        : "bg-rose-50 text-rose-700 border-rose-200"
+                                        : "bg-amber-50 text-amber-800 border-amber-200"
                                     }`}
                                   >
                                     {traffic.ok
-                                      ? `✓ Stock disponible en bodega: ${traffic.actual.toLocaleString("es-BO")} un.`
-                                      : `⚠ Faltan ${traffic.missing.toLocaleString("es-BO")} un. en bodega — Stock actual: ${traffic.actual.toLocaleString("es-BO")} un.`}
+                                      ? `🟢 Stock asignado (${traffic.actual.toLocaleString("es-BO")} disp.)`
+                                      : `🟠 Por producir: faltan ${traffic.missing.toLocaleString("es-BO")} un.`}
                                   </div>
                                 )}
 
@@ -1316,15 +1336,6 @@ export default function PedidosPage() {
                       className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:ring-2 focus:ring-orange-500 bg-white"
                     />
                   </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">Dirección de Entrega</label>
-                    <input
-                      {...register("deliveryAddress")}
-                      type="text"
-                      placeholder="Ej. Av. Blanco Galindo Km 6"
-                      className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:ring-2 focus:ring-orange-500 bg-white"
-                    />
-                  </div>
                 </div>
 
                 <div className="border border-slate-200 p-4 rounded-xl bg-slate-50 space-y-3">
@@ -1354,18 +1365,94 @@ export default function PedidosPage() {
                     </div>
                   </div>
 
-                  {(selectedDeliveryType === "obra" || selectedDeliveryType === "exportacion" || selectedDeliveryType === "envio") && (
-                    <div className="animate-in fade-in slide-in-from-top-1 duration-200 pt-2 border-t border-slate-200">
-                      <label className="block text-xs font-semibold text-slate-700 mb-1">Chofer / Transporte Asignado (Opcional)</label>
-                      <select
-                        {...register("driverId")}
-                        className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:ring-2 focus:ring-orange-500 bg-white"
-                      >
-                        <option value="">Seleccionar Chofer / Transporte...</option>
-                        {employees.map(emp => (
-                          <option key={emp.id} value={emp.id}>{emp.full_name} ({emp.position})</option>
-                        ))}
-                      </select>
+                  {selectedDeliveryType === "fabrica" && (
+                    <div className="text-[11px] text-slate-600 bg-white border border-slate-200 rounded-lg px-3 py-2 flex items-center gap-2 animate-in fade-in duration-150">
+                      <PackageOpen className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                      <span>El cliente retirará el pedido directamente en planta / patio (no requiere dirección de entrega).</span>
+                    </div>
+                  )}
+
+                  {(selectedDeliveryType === "obra" || selectedDeliveryType === "envio") && (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-slate-200 animate-in fade-in slide-in-from-top-1 duration-200">
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-700 mb-1">
+                          Dirección de Obra / Entrega *
+                        </label>
+                        <input
+                          {...register("deliveryAddress", {
+                            validate: (val) =>
+                              selectedDeliveryType !== "obra" && selectedDeliveryType !== "envio"
+                                ? true
+                                : Boolean(val?.trim()) || "Ingrese la dirección de obra",
+                          })}
+                          type="text"
+                          placeholder="Ej. Av. Blanco Galindo Km 6, Obra Los Pinos"
+                          className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:ring-2 focus:ring-orange-500 bg-white"
+                        />
+                        {errors.deliveryAddress && (
+                          <p className="text-red-500 text-xs mt-1">{errors.deliveryAddress.message}</p>
+                        )}
+                      </div>
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-700 mb-1">
+                          Pre-asignar Chofer (Opcional)
+                        </label>
+                        <select
+                          {...register("driverId")}
+                          className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:ring-2 focus:ring-orange-500 bg-white"
+                        >
+                          <option value="">Dejar pendiente para Logística...</option>
+                          {employees.map(emp => (
+                            <option key={emp.id} value={emp.id}>{emp.full_name} ({emp.position})</option>
+                          ))}
+                        </select>
+                      </div>
+                    </div>
+                  )}
+
+                  {selectedDeliveryType === "exportacion" && (
+                    <div className="space-y-3 pt-2 border-t border-slate-200 animate-in fade-in slide-in-from-top-1 duration-200">
+                      <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-purple-50 border border-purple-200 text-purple-900 text-[11px] font-semibold">
+                        <span>Gestión directa de Administración / Dueño</span>
+                        <span className="px-2 py-0.5 rounded bg-purple-200/70 text-purple-950 font-bold text-[10px]">
+                          EXPORTACIÓN
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                          <label className="block text-xs font-semibold text-slate-700 mb-1">
+                            Destino / Punto de Exportación *
+                          </label>
+                          <input
+                            {...register("deliveryAddress", {
+                              validate: (val) =>
+                                selectedDeliveryType !== "exportacion"
+                                  ? true
+                                  : Boolean(val?.trim()) || "Ingrese el destino o punto de exportación",
+                            })}
+                            type="text"
+                            placeholder="Ej. Despacho Frontera Yacuiba / Puerto Quijarro"
+                            className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:ring-2 focus:ring-orange-500 bg-white"
+                          />
+                          {errors.deliveryAddress && (
+                            <p className="text-red-500 text-xs mt-1">{errors.deliveryAddress.message}</p>
+                          )}
+                        </div>
+                        <div>
+                          <label className="block text-xs font-semibold text-slate-700 mb-1">
+                            Chofer / Transportista (Opcional)
+                          </label>
+                          <select
+                            {...register("driverId")}
+                            className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:ring-2 focus:ring-orange-500 bg-white"
+                          >
+                            <option value="">Definir en Administración / Entregas...</option>
+                            {employees.map(emp => (
+                              <option key={emp.id} value={emp.id}>{emp.full_name} ({emp.position})</option>
+                            ))}
+                          </select>
+                        </div>
+                      </div>
                     </div>
                   )}
                 </div>

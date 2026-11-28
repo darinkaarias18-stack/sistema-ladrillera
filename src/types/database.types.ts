@@ -30,7 +30,10 @@ export type CashCategory =
   | 'venta' 
   | 'combustible' 
   | 'mantenimiento' 
+  | 'flete'
   | 'otro';
+
+export type CashAccountType = 'efectivo' | 'banco';
 
 export interface Profile {
   id: string;
@@ -140,7 +143,7 @@ export interface OrderItem {
   brick_type?: BrickType;
 }
 
-export type DeliveryStatus = 'programado' | 'entregado' | 'cancelado';
+export type DeliveryStatus = 'programado' | 'en_ruta' | 'entregado' | 'cancelado';
 export type DeliveryType = 'fabrica' | 'obra' | 'exportacion' | 'envio' | 'recojo';
 export type OrderPaymentStatus = 'pagado' | 'anticipo' | 'por_cobrar';
 export type OrderFulfillmentType = 'stock' | 'contra_produccion';
@@ -166,6 +169,13 @@ export interface Order {
   total_amount?: number;
   payment_status?: OrderPaymentStatus;
   amount_paid?: number;
+  ready_at?: string;
+  notified_at?: string;
+  delivered_at?: string;
+  pickup_person?: string;
+  vehicle_plate?: string;
+  driver_name?: string;
+  export_doc_number?: string;
   created_at: string;
   customer?: Customer;
   items?: OrderItem[];
@@ -240,6 +250,9 @@ export interface CashLedgerEntry {
   description: string;
   amount: number; // positivo = ingreso, negativo = egreso
   category: CashCategory;
+  account_type?: CashAccountType;
+  receipt_number?: string;
+  beneficiary?: string;
   reference_type?: string;
   reference_id?: string;
   created_by?: string;

@@ -447,6 +447,10 @@ class MemoryStore {
       details: { position: newEmp.position, base_salary: newEmp.base_salary, contract_type: newEmp.contract_type },
     });
 
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new CustomEvent("erp_employees_updated"));
+    }
+
     return newEmp;
   }
 
@@ -492,6 +496,11 @@ class MemoryStore {
       description: `Actualización de empleado: ${this.employees[idx].full_name} (${this.employees[idx].position})`,
       details: updates,
     });
+
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new CustomEvent("erp_employees_updated"));
+      window.dispatchEvent(new CustomEvent("erp_payroll_updated"));
+    }
 
     return this.employees[idx];
   }
@@ -583,8 +592,28 @@ class MemoryStore {
 
     // Sincronización automática a Supabase
     supabaseSync.pushChange("employee_settlements", "insert", newSettlement, newSettlement.id);
-    
+
     const emp = this.employees.find(e => e.id === settlement.employee_id);
+
+    // Registrar egreso automáticamente en Libro de Compra y Venta (/caja)
+    if (newSettlement.total_amount > 0) {
+      this.addCashLedgerEntry({
+        movement_date: newSettlement.settlement_date,
+        description: `Finiquito MTEPS (${newSettlement.reason.toUpperCase()}) - ${emp?.full_name || "Empleado"}`,
+        amount: -Math.abs(Number(newSettlement.total_amount.toFixed(2))),
+        category: "planilla",
+        account_type: "efectivo",
+        reference_type: "employee_settlements",
+        reference_id: newSettlement.id,
+        beneficiary: emp?.full_name || undefined,
+      });
+    }
+
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new CustomEvent("erp_employees_updated"));
+      window.dispatchEvent(new CustomEvent("erp_cash_updated"));
+    }
+
     AuditLogger.log({
       action: "UPDATE",
       severity: "high",
@@ -595,6 +624,60 @@ class MemoryStore {
     });
 
     return newSettlement;
+  }
+
+  getEmployeeLast3MonthsPayroll(employeeId: string): { label: string; amount: number }[] {
+    const emp = this.employees.find((e) => e.id === employeeId);
+    const periodsMap = new Map(this.payrollPeriods.map((p) => [p.id, p]));
+
+    const details = this.payrollDetails
+      .filter((pd) => pd.employee_id === employeeId && pd.total_earned > 0)
+      .map((pd) => {
+        const period = periodsMap.get(pd.period_id);
+        return {
+          startDate: period?.start_date || "",
+          label: period ? `${period.start_date} al ${period.end_date}` : "Planilla",
+          amount: Number(pd.total_earned || 0),
+        };
+      })
+      .sort((a, b) => b.startDate.localeCompare(a.startDate))
+      .slice(0, 3);
+
+    const fallbackMonthly = emp
+      ? Number(
+          (
+            (emp.base_salary || 0) +
+            ((emp.base_salary || 0) * (emp.antiquity_bonus_pct || 0)) / 100 +
+            (emp.frontier_bonus || 0)
+          ).toFixed(2)
+        )
+      : 0;
+
+    const result: { label: string; amount: number }[] = [];
+    for (let i = 0; i < 3; i++) {
+      if (details[i]) {
+        result.push({ label: details[i].label, amount: details[i].amount });
+      } else {
+        result.push({ label: `Mes ${i + 1} (Base estimada)`, amount: fallbackMonthly });
+      }
+    }
+    return result;
+  }
+
+  getEmployeePendingAdvances(employeeId: string): { total: number; count: number } {
+    const unpaidPayrollAdv = this.payrollDetails
+      .filter((pd) => pd.employee_id === employeeId && !pd.paid && (pd.personal_advances || 0) > 0)
+      .reduce((sum, pd) => sum + Number(pd.personal_advances || 0), 0);
+
+    const rawAdvances = this.advances.filter((a) => a.employee_id === employeeId);
+    const rawAdvancesTotal = rawAdvances.reduce((sum, a) => sum + Number(a.amount || 0), 0);
+
+    // Evitar doble conteo: usar el mayor entre anticipos pendientes en planilla abierta o registros directos si no hay planilla
+    const total = unpaidPayrollAdv > 0 ? unpaidPayrollAdv : rawAdvancesTotal;
+    return {
+      total: Number(total.toFixed(2)),
+      count: rawAdvances.length,
+    };
   }
 
   // BRICK TYPES
@@ -1097,6 +1180,7 @@ class MemoryStore {
         ...o,
         order_type: orderType,
         operational_status: operationalStatus,
+        ready_at: o.ready_at || (operationalStatus === "listo_en_bodega" ? o.created_at : undefined),
         city,
         city_discount_pct: cityDiscountPct,
         city_discount_amount: cityDiscountAmount,
@@ -1136,10 +1220,13 @@ class MemoryStore {
         ? "por_producir"
         : "listo_en_bodega");
 
+    const nowIso = new Date().toISOString();
     const newOrder: Order = {
       ...orderData,
       order_type: orderType,
       operational_status: operationalStatus,
+      ready_at: orderData.ready_at || (operationalStatus === "listo_en_bodega" ? nowIso : undefined),
+      delivered_at: orderData.delivered_at || (isAlreadyDelivered ? nowIso : undefined),
       city,
       city_discount_pct: cityDiscountPct,
       city_discount_amount: discountAmount,
@@ -1147,7 +1234,7 @@ class MemoryStore {
       total_amount: totalAmount,
       delivery_status: orderData.delivery_status || "programado",
       id: genUUID(),
-      created_at: new Date().toISOString(),
+      created_at: nowIso,
     };
     this.orders.unshift(newOrder);
 
@@ -1243,6 +1330,11 @@ class MemoryStore {
       );
       if (canFulfill) {
         order.operational_status = "listo_en_bodega";
+        order.ready_at = order.ready_at || new Date().toISOString();
+        supabaseSync.pushChange("orders", "update", {
+          operational_status: "listo_en_bodega",
+          ready_at: order.ready_at,
+        }, order.id);
         promotedCount++;
         AuditLogger.log({
           action: "UPDATE",
@@ -1276,6 +1368,11 @@ class MemoryStore {
       }
     }
     order.operational_status = "listo_en_bodega";
+    order.ready_at = order.ready_at || new Date().toISOString();
+    supabaseSync.pushChange("orders", "update", {
+      operational_status: "listo_en_bodega",
+      ready_at: order.ready_at,
+    }, order.id);
     if (typeof window !== "undefined") {
       window.dispatchEvent(new CustomEvent("erp_orders_updated"));
     }
@@ -1298,6 +1395,7 @@ class MemoryStore {
       order.delivery_status = "entregado";
       order.status = "vendido";
       order.operational_status = "entregado";
+      order.delivered_at = order.delivered_at || new Date().toISOString();
       this.deductOrderStockOnce(order);
       this.convertOrderToSale(order.id, "efectivo");
     } else if (deliveryStatus === "cancelado") {
@@ -1311,7 +1409,12 @@ class MemoryStore {
     }
 
     // Sincronización automática a Supabase
-    supabaseSync.pushChange("orders", "update", { status: order.status }, orderId);
+    supabaseSync.pushChange("orders", "update", {
+      status: order.status,
+      delivery_status: order.delivery_status,
+      operational_status: order.operational_status,
+      delivered_at: order.delivered_at,
+    }, orderId);
 
     if (typeof window !== "undefined") {
       window.dispatchEvent(new CustomEvent("erp_orders_updated"));
@@ -1333,16 +1436,218 @@ class MemoryStore {
   updateOrderDriver(orderId: string, driverId: string): Order | null {
     const order = this.orders.find(o => o.id === orderId);
     if (!order) return null;
-    order.driver_id = driverId;
+    order.driver_id = driverId || undefined;
     const driver = this.employees.find((e) => e.id === driverId);
+
+    supabaseSync.pushChange("orders", "update", { driver_id: order.driver_id || null }, orderId);
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new CustomEvent("erp_orders_updated"));
+    }
 
     AuditLogger.log({
       action: "UPDATE",
       severity: "low",
       module: "ventas",
       entity_id: orderId,
-      description: `Chofer asignado al pedido #${order.id.slice(-6)}: ${driver?.full_name || driverId}`,
+      description: `Chofer asignado al pedido #${order.id.slice(-6)}: ${driver?.full_name || driverId || "Sin asignar"}`,
       details: { driver_id: driverId },
+    });
+
+    return order;
+  }
+
+  markOrderNotified(orderId: string): Order | null {
+    const order = this.orders.find((o) => o.id === orderId);
+    if (!order) return null;
+    const nowIso = new Date().toISOString();
+    order.notified_at = nowIso;
+
+    supabaseSync.pushChange("orders", "update", { notified_at: nowIso }, orderId);
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new CustomEvent("erp_orders_updated"));
+    }
+
+    AuditLogger.log({
+      action: "UPDATE",
+      severity: "low",
+      module: "ventas",
+      entity_id: orderId,
+      description: `Cliente avisado para retiro de pedido #${order.id.slice(-6)}`,
+      details: { notified_at: nowIso },
+    });
+
+    return order;
+  }
+
+  updateOrderDispatchPlan(
+    orderId: string,
+    plan: { driverId?: string; deliveryDate?: string; vehiclePlate?: string }
+  ): Order | null {
+    const order = this.orders.find((o) => o.id === orderId);
+    if (!order) return null;
+
+    if (plan.driverId !== undefined) order.driver_id = plan.driverId || undefined;
+    if (plan.deliveryDate !== undefined) order.delivery_date = plan.deliveryDate || undefined;
+    if (plan.vehiclePlate !== undefined) order.vehicle_plate = plan.vehiclePlate || undefined;
+
+    supabaseSync.pushChange(
+      "orders",
+      "update",
+      {
+        driver_id: order.driver_id || null,
+        delivery_date: order.delivery_date || null,
+        vehicle_plate: order.vehicle_plate || null,
+      },
+      orderId
+    );
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new CustomEvent("erp_orders_updated"));
+    }
+
+    AuditLogger.log({
+      action: "UPDATE",
+      severity: "low",
+      module: "ventas",
+      entity_id: orderId,
+      description: `Planificación de despacho actualizada para pedido #${order.id.slice(-6)}`,
+      details: plan,
+    });
+
+    return order;
+  }
+
+  confirmOrderDelivery(
+    orderId: string,
+    details: {
+      driverId?: string;
+      driverName?: string;
+      pickupPerson?: string;
+      vehiclePlate?: string;
+      exportDocNumber?: string;
+      notes?: string;
+    }
+  ): Order | null {
+    const order = this.orders.find((o) => o.id === orderId);
+    if (!order) return null;
+
+    const nowIso = new Date().toISOString();
+    if (details.driverId !== undefined) order.driver_id = details.driverId || undefined;
+    if (details.driverName !== undefined) order.driver_name = details.driverName || undefined;
+    if (details.pickupPerson !== undefined) order.pickup_person = details.pickupPerson || undefined;
+    if (details.vehiclePlate !== undefined) order.vehicle_plate = details.vehiclePlate || undefined;
+    if (details.exportDocNumber !== undefined) order.export_doc_number = details.exportDocNumber || undefined;
+    if (details.notes) {
+      order.notes = order.notes ? `${order.notes} | Retiro: ${details.notes}` : `Retiro: ${details.notes}`;
+    }
+
+    order.delivery_status = "entregado";
+    order.status = "vendido";
+    order.operational_status = "entregado";
+    order.delivered_at = nowIso;
+
+    this.deductOrderStockOnce(order);
+    this.convertOrderToSale(order.id, "efectivo");
+
+    supabaseSync.pushChange(
+      "orders",
+      "update",
+      {
+        status: order.status,
+        delivery_status: order.delivery_status,
+        operational_status: order.operational_status,
+        delivered_at: order.delivered_at,
+        driver_id: order.driver_id || null,
+        driver_name: order.driver_name || null,
+        pickup_person: order.pickup_person || null,
+        vehicle_plate: order.vehicle_plate || null,
+        export_doc_number: order.export_doc_number || null,
+        notes: order.notes || null,
+      },
+      orderId
+    );
+
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new CustomEvent("erp_orders_updated"));
+      window.dispatchEvent(new CustomEvent("erp_inventory_updated"));
+    }
+
+    AuditLogger.log({
+      action: "UPDATE",
+      severity: "medium",
+      module: "ventas",
+      entity_id: orderId,
+      description: `Salida física confirmada para pedido #${order.id.slice(-6)} (${details.pickupPerson || details.driverName || "Chofer asignado"})`,
+      details: { ...details, delivered_at: nowIso },
+    });
+
+    return order;
+  }
+
+  updateOrderLogistics(
+    orderId: string,
+    payload: {
+      deliveryStatus?: DeliveryStatus;
+      driverId?: string;
+      driverName?: string;
+      vehiclePlate?: string;
+      exportDocNumber?: string;
+      notes?: string;
+    }
+  ): Order | null {
+    const order = this.orders.find((o) => o.id === orderId);
+    if (!order) return null;
+
+    if (payload.driverId !== undefined) order.driver_id = payload.driverId || undefined;
+    if (payload.driverName !== undefined) order.driver_name = payload.driverName || undefined;
+    if (payload.vehiclePlate !== undefined) order.vehicle_plate = payload.vehiclePlate || undefined;
+    if (payload.exportDocNumber !== undefined) order.export_doc_number = payload.exportDocNumber || undefined;
+    if (payload.notes) {
+      order.notes = order.notes ? `${order.notes} | Logística: ${payload.notes}` : `Logística: ${payload.notes}`;
+    }
+
+    if (payload.deliveryStatus === "entregado") {
+      return this.confirmOrderDelivery(orderId, {
+        driverId: order.driver_id,
+        driverName: order.driver_name,
+        pickupPerson:
+          order.driver_name ||
+          this.employees.find((e) => e.id === order.driver_id)?.full_name ||
+          order.pickup_person ||
+          "Despacho confirmado",
+        vehiclePlate: order.vehicle_plate,
+        exportDocNumber: order.export_doc_number,
+      });
+    }
+
+    if (payload.deliveryStatus) {
+      order.delivery_status = payload.deliveryStatus;
+    }
+
+    supabaseSync.pushChange(
+      "orders",
+      "update",
+      {
+        delivery_status: order.delivery_status || "programado",
+        driver_id: order.driver_id || null,
+        driver_name: order.driver_name || null,
+        vehicle_plate: order.vehicle_plate || null,
+        export_doc_number: order.export_doc_number || null,
+        notes: order.notes || null,
+      },
+      orderId
+    );
+
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new CustomEvent("erp_orders_updated"));
+    }
+
+    AuditLogger.log({
+      action: "UPDATE",
+      severity: "low",
+      module: "ventas",
+      entity_id: orderId,
+      description: `Logística actualizada para pedido #${order.id.slice(-6)} (${order.delivery_status || "programado"})`,
+      details: payload,
     });
 
     return order;
@@ -1870,11 +2175,16 @@ class MemoryStore {
 
   // CASH LEDGER (CAJA GENERAL)
   getCashLedger() {
-    return [...this.cashLedger].sort((a, b) => b.movement_date.localeCompare(a.movement_date));
+    return [...this.cashLedger].sort((a, b) => {
+      const dateCmp = b.movement_date.localeCompare(a.movement_date);
+      if (dateCmp !== 0) return dateCmp;
+      return (b.created_at || "").localeCompare(a.created_at || "");
+    });
   }
 
   addCashLedgerEntry(entry: Omit<CashLedgerEntry, "id" | "created_at">): CashLedgerEntry {
     const newEntry: CashLedgerEntry = {
+      account_type: "efectivo",
       ...entry,
       id: genUUID(),
       created_at: new Date().toISOString(),
@@ -1883,6 +2193,9 @@ class MemoryStore {
 
     // Sincronización automática a Supabase
     supabaseSync.pushChange("cash_ledger", "insert", newEntry, newEntry.id);
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new CustomEvent("erp_cash_updated"));
+    }
 
     AuditLogger.log({
       action: "CREATE",
@@ -1890,10 +2203,32 @@ class MemoryStore {
       module: "caja",
       entity_id: newEntry.id,
       description: `Movimiento de caja [${entry.category.toUpperCase()}]: ${entry.amount >= 0 ? "+" : ""}Bs ${entry.amount.toLocaleString()} — ${entry.description}`,
-      details: entry,
+      details: newEntry,
     });
 
     return newEntry;
+  }
+
+  voidCashLedgerEntry(entryId: string): boolean {
+    const idx = this.cashLedger.findIndex((e) => e.id === entryId);
+    if (idx === -1) return false;
+    const [removed] = this.cashLedger.splice(idx, 1);
+
+    supabaseSync.pushChange("cash_ledger", "delete", undefined, entryId);
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new CustomEvent("erp_cash_updated"));
+    }
+
+    AuditLogger.log({
+      action: "DELETE",
+      severity: "high",
+      module: "caja",
+      entity_id: entryId,
+      description: `Movimiento de caja ANULADO [${removed.category.toUpperCase()}]: Bs ${removed.amount.toLocaleString()} — ${removed.description}`,
+      details: removed,
+    });
+
+    return true;
   }
 
   getCashRunningBalance(): number {

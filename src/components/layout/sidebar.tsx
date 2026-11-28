@@ -10,7 +10,6 @@ import {
   ShoppingCart,
   Receipt,
   Wallet,
-  BarChart3,
   ShieldCheck,
   Building2,
   ChevronDown,
@@ -135,12 +134,6 @@ const NAV_ITEMS: NavItem[] = [
     href: "/caja",
     icon: Wallet,
     allowedRoles: ["superadmin", "admin", "cajero", "ventas"],
-  },
-  {
-    name: "Reportes",
-    href: "/reportes",
-    icon: BarChart3,
-    allowedRoles: ["superadmin", "admin", "cajero", "entrega_recepcion", "ing_produccion", "produccion", "ventas"],
   },
   {
     name: "Gestión de Usuarios",

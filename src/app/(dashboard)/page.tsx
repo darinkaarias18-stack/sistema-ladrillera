@@ -1,6 +1,7 @@
 ﻿"use client";
 
 import { Header } from "@/components/layout/header";
+import { ReportsAnalyticsSection } from "@/components/dashboard/ReportsAnalyticsSection";
 import { store } from "@/lib/store";
 import { getTodayDateString } from "@/lib/dates";
 import { getCurrentUserSession } from "@/actions/auth";
@@ -29,6 +30,8 @@ import {
   DollarSign,
   Layers,
   PackageX,
+  BarChart3,
+  LayoutDashboard,
 } from "lucide-react";
 import {
   BarChart,
@@ -51,6 +54,7 @@ export default function DashboardPage() {
   const [cashLedger, setCashLedger] = useState<CashLedgerEntry[]>([]);
   const [userName, setUserName] = useState<string>("Usuario");
   const [isMounted, setIsMounted] = useState(false);
+  const [dashboardView, setDashboardView] = useState<"operativo" | "reportes">("operativo");
 
   const loadDashboardData = () => {
     setBatches(store.getProductionBatches());
@@ -66,6 +70,12 @@ export default function DashboardPage() {
   useEffect(() => {
     const timer = setTimeout(() => {
       setIsMounted(true);
+      if (typeof window !== "undefined") {
+        const params = new URLSearchParams(window.location.search);
+        if (params.get("view") === "reportes") {
+          setDashboardView("reportes");
+        }
+      }
       loadDashboardData();
     }, 0);
 
@@ -610,6 +620,51 @@ export default function DashboardPage() {
             </div>
           </div>
         </div>
+
+        {/* Selector de Vista del Dashboard: Operativo vs Reportes & Analítica */}
+        <div className="bg-white p-2 rounded-2xl border border-slate-200/80 shadow-xs flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setDashboardView("operativo")}
+              className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                dashboardView === "operativo"
+                  ? "bg-slate-900 text-white shadow-xs"
+                  : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+              }`}
+            >
+              <LayoutDashboard className="w-4 h-4" />
+              <span>Resumen Operativo</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setDashboardView("reportes")}
+              className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                dashboardView === "reportes"
+                  ? "bg-orange-600 text-white shadow-xs"
+                  : "text-slate-600 hover:bg-orange-50 hover:text-orange-800"
+              }`}
+            >
+              <BarChart3 className="w-4 h-4" />
+              <span>Reportes &amp; Analítica (Libro, Ventas, Gastos, Compras, Producción)</span>
+            </button>
+          </div>
+          <span className="text-[11px] text-slate-400 px-2 hidden sm:inline">
+            Centro unificado de operaciones y reportes ejecutivos
+          </span>
+        </div>
+
+        {dashboardView === "reportes" ? (
+          <ReportsAnalyticsSection
+            batches={batches}
+            brickTypes={brickTypes}
+            stock={stock}
+            employees={employees}
+            sales={sales}
+            cashLedger={cashLedger}
+          />
+        ) : (
+          <>
 
         {/* 1. TOP CARDS: 4 INDICADORES CLAVE DE PRODUCCIÓN Y OPERACIÓN */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -1194,6 +1249,8 @@ export default function DashboardPage() {
               </strong>
             </div>
           </div>
+          </>
+        )}
       </div>
     </>
   );

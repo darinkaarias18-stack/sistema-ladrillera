@@ -59,12 +59,6 @@ export const SYSTEM_MODULES: SystemModuleGroup[] = [
     name: "Libro de Compra y Venta",
     href: "/caja",
     description: "Arqueo de caja, ventas en efectivo y compras de insumos"
-  },
-  {
-    id: "reportes",
-    name: "Reportes",
-    href: "/reportes",
-    description: "Estadísticas ejecutivas de producción, finanzas y ventas"
   }
 ];
 
@@ -87,16 +81,14 @@ export const DEFAULT_ROLE_MODULES: Record<UserRole, string[]> = {
     "/ventas/clientes",
     "/ventas/pedidos",
     "/entregas",
-    "/caja",
-    "/reportes"
+    "/caja"
   ],
   entrega_recepcion: [
     "/",
     "/inventario",
     "/ventas/clientes",
     "/ventas/pedidos",
-    "/entregas",
-    "/reportes"
+    "/entregas"
   ],
   ing_produccion: [
     "/",
@@ -105,8 +97,7 @@ export const DEFAULT_ROLE_MODULES: Record<UserRole, string[]> = {
     "/produccion",
     "/produccion/hornos",
     "/inventario",
-    "/produccion/catalogo",
-    "/reportes"
+    "/produccion/catalogo"
   ],
   produccion: [
     "/",

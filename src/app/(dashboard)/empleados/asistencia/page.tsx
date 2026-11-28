@@ -5,7 +5,7 @@ import { store } from "@/lib/store";
 import { Employee, EmployeeAttendance, AttendanceStatus } from "@/types/database.types";
 import { useEffect, useState } from "react";
 import { getTodayDateString } from "@/lib/dates";
-import { Calendar, Save, Clock, Check, X, Plane, Coffee, Search } from "lucide-react";
+import { Calendar, Save, Clock, Check, X, Plane, Coffee, Search, CheckCheck } from "lucide-react";
 
 export default function AsistenciaPage() {
   const [employees, setEmployees] = useState<Employee[]>([]);
@@ -28,8 +28,35 @@ export default function AsistenciaPage() {
   };
 
   useEffect(() => {
-    loadData();
+    queueMicrotask(loadData);
+    const onSync = () => loadData();
+    window.addEventListener("erp_employees_updated", onSync);
+    window.addEventListener("erp_sync_completed", onSync);
+    return () => {
+      window.removeEventListener("erp_employees_updated", onSync);
+      window.removeEventListener("erp_sync_completed", onSync);
+    };
   }, [search, currentDate]);
+
+  const markAllPresent = () => {
+    setAttendances((prev) => {
+      const next = { ...prev };
+      employees.forEach((emp) => {
+        const existing = next[emp.id];
+        next[emp.id] = {
+          id: existing?.id || "",
+          employee_id: emp.id,
+          date: currentDate,
+          status: "presente",
+          time_in: existing?.time_in || "08:00",
+          time_out: existing?.time_out || "17:00",
+          hours_worked: existing?.hours_worked && existing.hours_worked > 0 ? existing.hours_worked : 8,
+          extra_hours: existing?.extra_hours || 0,
+        };
+      });
+      return next;
+    });
+  };
 
   const handleStatusChange = (employeeId: string, status: AttendanceStatus) => {
     const current = attendances[employeeId] || {
@@ -146,13 +173,24 @@ export default function AsistenciaPage() {
             </div>
           </div>
           
-          <button
-            onClick={saveAll}
-            className="flex items-center space-x-2 bg-orange-600 hover:bg-orange-500 text-white px-6 py-2.5 rounded-lg font-semibold text-sm transition shadow-md w-full md:w-auto justify-center"
-          >
-            <Save className="w-4 h-4" />
-            <span>Guardar Asistencia</span>
-          </button>
+          <div className="flex flex-wrap items-center gap-2.5 w-full md:w-auto justify-end">
+            <button
+              type="button"
+              onClick={markAllPresent}
+              className="flex items-center space-x-2 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300 px-4 py-2.5 rounded-lg font-bold text-xs transition w-full sm:w-auto justify-center cursor-pointer"
+            >
+              <CheckCheck className="w-4 h-4 text-emerald-600" />
+              <span>Marcar Todos Presentes</span>
+            </button>
+
+            <button
+              onClick={saveAll}
+              className="flex items-center space-x-2 bg-orange-600 hover:bg-orange-500 text-white px-6 py-2.5 rounded-lg font-semibold text-sm transition shadow-md w-full sm:w-auto justify-center cursor-pointer"
+            >
+              <Save className="w-4 h-4" />
+              <span>Guardar Asistencia</span>
+            </button>
+          </div>
         </div>
 
         {/* Tabla de Asistencia */}

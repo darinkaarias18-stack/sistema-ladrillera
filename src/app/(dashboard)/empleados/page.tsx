@@ -6,7 +6,8 @@ import { DataTablePagination } from "@/components/data-table/data-table-paginati
 import { store } from "@/lib/store";
 import { Employee, ContractType, PayFrequency } from "@/types/database.types";
 import { useEffect, useState } from "react";
-import { Plus, UserCheck, DollarSign, Calendar, FileText, CheckCircle2, X, Trash2 } from "lucide-react";
+import Link from "next/link";
+import { Plus, UserCheck, DollarSign, Calendar, FileText, CheckCircle2, X, Trash2, Pencil, Calculator } from "lucide-react";
 import { createEmployeeAction, deleteEmployeeAction } from "@/actions/employees";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -69,14 +70,23 @@ export default function EmpleadosPage() {
     };
     fetchRole();
 
-    const handleRoleChanged = (e: any) => {
-      const newRole = e?.detail || store.getCurrentRole();
+    const handleRoleChanged = (e: Event) => {
+      const customEv = e as CustomEvent<string>;
+      const newRole = customEv?.detail || store.getCurrentRole();
       setCurrentUserRole(newRole);
     };
 
+    const handleEmployeesUpdated = () => {
+      setEmployees(store.getEmployees(search));
+    };
+
     window.addEventListener("erp_role_changed", handleRoleChanged);
+    window.addEventListener("erp_employees_updated", handleEmployeesUpdated);
+    window.addEventListener("erp_sync_completed", handleEmployeesUpdated);
     return () => {
       window.removeEventListener("erp_role_changed", handleRoleChanged);
+      window.removeEventListener("erp_employees_updated", handleEmployeesUpdated);
+      window.removeEventListener("erp_sync_completed", handleEmployeesUpdated);
     };
   }, [search]);
 
@@ -108,6 +118,46 @@ export default function EmpleadosPage() {
 
   const [employeeToDelete, setEmployeeToDelete] = useState<Employee | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
+
+  // Estado Modal Editar Ficha
+  const [editingEmployee, setEditingEmployee] = useState<Employee | null>(null);
+  const [editPosition, setEditPosition] = useState("");
+  const [editBaseSalary, setEditBaseSalary] = useState<number>(0);
+  const [editContractType, setEditContractType] = useState<ContractType>("fijo");
+  const [editRatePerThousand, setEditRatePerThousand] = useState<number>(150);
+  const [editPayFrequency, setEditPayFrequency] = useState<PayFrequency>("mensual");
+  const [editAntiquityBonusPct, setEditAntiquityBonusPct] = useState<number>(0);
+  const [editFrontierBonus, setEditFrontierBonus] = useState<number>(0);
+  const [editActive, setEditActive] = useState<boolean>(true);
+
+  const openEditModal = (emp: Employee) => {
+    setEditingEmployee(emp);
+    setEditPosition(emp.position);
+    setEditBaseSalary(emp.base_salary || 0);
+    setEditContractType(emp.contract_type);
+    setEditRatePerThousand(emp.rate_per_thousand || 150);
+    setEditPayFrequency(emp.pay_frequency);
+    setEditAntiquityBonusPct(emp.antiquity_bonus_pct || 0);
+    setEditFrontierBonus(emp.frontier_bonus || 0);
+    setEditActive(emp.active);
+  };
+
+  const handleSaveEdit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingEmployee || !editPosition.trim()) return;
+    store.updateEmployee(editingEmployee.id, {
+      position: editPosition.trim(),
+      base_salary: Number(editBaseSalary) || 0,
+      contract_type: editContractType,
+      rate_per_thousand: editContractType === "destajo" ? Number(editRatePerThousand) || 0 : 0,
+      pay_frequency: editPayFrequency,
+      antiquity_bonus_pct: Number(editAntiquityBonusPct) || 0,
+      frontier_bonus: Number(editFrontierBonus) || 0,
+      active: editActive,
+    });
+    setEditingEmployee(null);
+    loadData();
+  };
 
   const confirmDelete = async () => {
     if (!employeeToDelete || !allowEditOrDelete) return;
@@ -178,9 +228,7 @@ export default function EmpleadosPage() {
                   <th className="p-3.5">Frecuencia Pago</th>
                   <th className="p-3.5 text-right">Sueldo</th>
                   <th className="p-3.5 text-center">Estado</th>
-                  {allowEditOrDelete && (
-                    <th className="p-3.5 text-center">Acciones</th>
-                  )}
+                  <th className="p-3.5 text-center">Acciones</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -234,19 +282,40 @@ export default function EmpleadosPage() {
                         {emp.active ? "Activo" : "Inactivo"}
                       </span>
                     </td>
-                    {allowEditOrDelete && (
-                      <td className="p-3.5 text-center">
+                    <td className="p-3.5 text-center">
+                      <div className="inline-flex items-center justify-center gap-1.5">
                         <button
-                          id={`btn-delete-${emp.id}`}
                           type="button"
-                          onClick={() => setEmployeeToDelete(emp)}
-                          className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition cursor-pointer inline-flex items-center justify-center"
-                          title={`Eliminar a ${emp.full_name}`}
+                          onClick={() => openEditModal(emp)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-bold text-slate-700 bg-slate-100 hover:bg-indigo-50 hover:text-indigo-700 border border-slate-200 hover:border-indigo-200 rounded-lg transition cursor-pointer"
+                          title={`Editar ficha de ${emp.full_name}`}
                         >
-                          <Trash2 className="w-4 h-4" />
+                          <Pencil className="w-3.5 h-3.5" />
+                          <span>Editar Ficha</span>
                         </button>
-                      </td>
-                    )}
+                        {emp.active && (
+                          <Link
+                            href={`/empleados/finiquito?emp=${emp.id}`}
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-bold text-orange-800 bg-orange-50 hover:bg-orange-100 border border-orange-200 rounded-lg transition"
+                            title={`Calcular Finiquito de ${emp.full_name}`}
+                          >
+                            <Calculator className="w-3.5 h-3.5" />
+                            <span>Calcular Finiquito</span>
+                          </Link>
+                        )}
+                        {allowEditOrDelete && (
+                          <button
+                            id={`btn-delete-${emp.id}`}
+                            type="button"
+                            onClick={() => setEmployeeToDelete(emp)}
+                            className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition cursor-pointer inline-flex items-center justify-center"
+                            title={`Eliminar a ${emp.full_name}`}
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        )}
+                      </div>
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -438,6 +507,149 @@ export default function EmpleadosPage() {
                   className="px-5 py-2 text-sm bg-orange-600 hover:bg-orange-500 text-white font-semibold rounded-lg shadow-sm"
                 >
                   Guardar Empleado
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Editar Ficha de Empleado */}
+      {editingEmployee && (
+        <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-xl shadow-2xl border border-slate-200 w-full max-w-lg overflow-hidden animate-in fade-in zoom-in duration-200">
+            <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+              <div>
+                <h3 className="font-bold text-slate-800 text-sm">Editar Ficha de Empleado</h3>
+                <p className="text-[11px] text-slate-500">
+                  {editingEmployee.full_name} · CI: {editingEmployee.document_id}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setEditingEmployee(null)}
+                className="text-slate-400 hover:text-slate-600"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveEdit} className="p-6 space-y-4">
+              <div className="grid grid-cols-2 gap-4">
+                <div className="col-span-2 sm:col-span-1">
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">Cargo u Ocupación *</label>
+                  <input
+                    type="text"
+                    required
+                    value={editPosition}
+                    onChange={(e) => setEditPosition(e.target.value)}
+                    className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:ring-2 focus:ring-orange-500"
+                  />
+                </div>
+
+                <div className="col-span-2 sm:col-span-1">
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">Estado en Nómina</label>
+                  <select
+                    value={editActive ? "activo" : "inactivo"}
+                    onChange={(e) => setEditActive(e.target.value === "activo")}
+                    className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm font-semibold focus:ring-2 focus:ring-orange-500 bg-white"
+                  >
+                    <option value="activo">ACTIVO</option>
+                    <option value="inactivo">INACTIVO</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">Modalidad de Contrato</label>
+                  <select
+                    value={editContractType}
+                    onChange={(e) => setEditContractType(e.target.value as ContractType)}
+                    className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:ring-2 focus:ring-orange-500 bg-white"
+                  >
+                    <option value="fijo">FIJO</option>
+                    <option value="destajo">DESTAJO</option>
+                    <option value="temporal">TEMPORAL</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">Frecuencia de Pago</label>
+                  <select
+                    value={editPayFrequency}
+                    onChange={(e) => setEditPayFrequency(e.target.value as PayFrequency)}
+                    className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:ring-2 focus:ring-orange-500 bg-white"
+                  >
+                    <option value="mensual">Mensual</option>
+                    <option value="quincenal">Quincenal</option>
+                    <option value="semanal">Semanal</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">Haber Básico (Bs.) *</label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    required
+                    value={editBaseSalary}
+                    onChange={(e) => setEditBaseSalary(Number(e.target.value))}
+                    className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm font-mono font-semibold focus:ring-2 focus:ring-orange-500"
+                  />
+                </div>
+
+                {editContractType === "destajo" ? (
+                  <div>
+                    <label className="block text-xs font-semibold text-amber-800 mb-1">Tarifa por Millar (Bs.)</label>
+                    <input
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      value={editRatePerThousand}
+                      onChange={(e) => setEditRatePerThousand(Number(e.target.value))}
+                      className="w-full px-3 py-2 border border-amber-300 rounded-lg text-sm font-mono font-semibold focus:ring-2 focus:ring-amber-500"
+                    />
+                  </div>
+                ) : (
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">Bono Antigüedad (%)</label>
+                    <input
+                      type="number"
+                      step="0.1"
+                      min="0"
+                      value={editAntiquityBonusPct}
+                      onChange={(e) => setEditAntiquityBonusPct(Number(e.target.value))}
+                      className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm font-mono focus:ring-2 focus:ring-orange-500"
+                    />
+                  </div>
+                )}
+
+                <div className="col-span-2">
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">Bono Frontera (Bs.)</label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    value={editFrontierBonus}
+                    onChange={(e) => setEditFrontierBonus(Number(e.target.value))}
+                    className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm font-mono focus:ring-2 focus:ring-orange-500"
+                  />
+                </div>
+              </div>
+
+              <div className="pt-3 border-t border-slate-100 flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setEditingEmployee(null)}
+                  className="px-4 py-2 text-xs font-semibold text-slate-600 hover:text-slate-800"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  className="px-5 py-2 text-xs font-bold bg-orange-600 hover:bg-orange-500 text-white rounded-lg shadow-xs"
+                >
+                  Guardar Cambios
                 </button>
               </div>
             </form>
