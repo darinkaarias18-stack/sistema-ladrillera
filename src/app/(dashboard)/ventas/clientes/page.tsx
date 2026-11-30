@@ -423,119 +423,146 @@ export default function ClientesPage() {
             </button>
           </div>
 
-          <form onSubmit={handleSubmit(onSubmit)} className="p-6 max-w-3xl w-full mx-auto space-y-4 text-xs flex-1">
-              <div>
-                <label className="block font-bold text-slate-700 mb-1">Nombre Completo o Razón Social *</label>
-                <input
-                  {...register("name", { required: "El nombre es obligatorio" })}
-                  type="text"
-                  placeholder="Ej. Constructora Norte S.A."
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-orange-500"
-                />
-                {errors.name && <p className="text-red-500 text-xs mt-1">{errors.name.message}</p>}
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-bold text-slate-700 mb-1">NIT / CI</label>
-                  <input
-                    {...register("tax_id")}
-                    type="text"
-                    placeholder="Ej. 1020304050"
-                    className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm font-mono focus:ring-2 focus:ring-orange-500"
-                  />
+          <form onSubmit={handleSubmit(onSubmit)} className="p-5 sm:p-8 max-w-4xl w-full mx-auto text-xs flex-1">
+            <div className="bg-slate-50/70 p-5 sm:p-6 rounded-2xl border border-slate-200 space-y-6">
+              {/* Sección 1: Identificación y Contacto */}
+              <div className="space-y-4">
+                <div className="pb-2.5 border-b border-slate-200">
+                  <h4 className="text-xs font-bold text-slate-800 uppercase tracking-wider">
+                    Identificación y Contacto
+                  </h4>
+                  <p className="text-[11px] text-slate-500 mt-0.5">
+                    Información fiscal y de contacto del cliente o empresa constructora.
+                  </p>
                 </div>
-                <div>
-                  <label className="block font-bold text-slate-700 mb-1">Teléfono / Celular</label>
-                  <input
-                    {...register("phone")}
-                    type="text"
-                    placeholder="Ej. 78912345"
-                    className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-orange-500"
-                  />
-                </div>
-              </div>
 
-              <div>
-                <label className="block font-bold text-slate-700 mb-1">Dirección</label>
-                <input
-                  {...register("address")}
-                  type="text"
-                  placeholder="Ej. Av. Panamericana #123"
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-orange-500"
-                />
-              </div>
-
-              {/* SELECCIÓN DE CIUDAD CON DESCUENTO AUTOMÁTICO */}
-              <div>
-                <div className="flex items-center justify-between mb-1">
-                  <label className="font-bold text-slate-700">Ciudad de Entrega / Despacho *</label>
-                  <button
-                    type="button"
-                    onClick={() => setIsDiscountModalOpen(true)}
-                    className="text-[11px] font-semibold text-orange-600 hover:text-orange-700 hover:underline"
-                  >
-                    + Gestionar Descuentos
-                  </button>
-                </div>
-                <select
-                  {...register("city", { required: "La ciudad es obligatoria" })}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm font-semibold focus:ring-2 focus:ring-orange-500 bg-white"
-                >
-                  {cityDiscounts.map((cd) => (
-                    <option key={cd.id} value={cd.city}>
-                      {cd.city} {cd.discount_percentage > 0 ? `(${cd.discount_percentage}% de descuento)` : "(Tarifa base)"}
-                    </option>
-                  ))}
-                  <option value="Otra Ciudad">Otra Ciudad...</option>
-                </select>
-
-                {currentCityDiscount > 0 ? (
-                  <div className="mt-1.5 p-2 bg-emerald-50 border border-emerald-200 rounded-lg text-[11px] text-emerald-800 font-semibold flex items-center gap-1.5">
-                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                    <span>
-                      Esta ciudad cuenta con un <strong>{currentCityDiscount}% de descuento automático</strong> que se aplicará en sus pedidos.
-                    </span>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="sm:col-span-2">
+                    <label className="block font-bold text-slate-700 mb-1.5">Nombre Completo o Razón Social *</label>
+                    <input
+                      {...register("name", { required: "El nombre es obligatorio" })}
+                      type="text"
+                      placeholder="Ej. Constructora Norte S.A."
+                      className="w-full px-3.5 py-2.5 border border-slate-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-orange-500"
+                    />
+                    {errors.name && <p className="text-red-500 text-xs mt-1">{errors.name.message}</p>}
                   </div>
-                ) : (
-                  <p className="text-[11px] text-slate-400 mt-1">Tarifa base estándar sin descuento regional.</p>
-                )}
+
+                  <div>
+                    <label className="block font-bold text-slate-700 mb-1.5">NIT / CI</label>
+                    <input
+                      {...register("tax_id")}
+                      type="text"
+                      placeholder="Ej. 1020304050"
+                      className="w-full px-3.5 py-2.5 border border-slate-300 rounded-lg text-sm font-mono bg-white focus:ring-2 focus:ring-orange-500"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-bold text-slate-700 mb-1.5">Teléfono / Celular</label>
+                    <input
+                      {...register("phone")}
+                      type="text"
+                      placeholder="Ej. 78912345"
+                      className="w-full px-3.5 py-2.5 border border-slate-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-orange-500"
+                    />
+                  </div>
+                </div>
               </div>
 
-              <div>
-                <label className="block font-bold text-slate-700 mb-1">Departamento</label>
-                <select
-                  {...register("department")}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-orange-500 bg-white"
-                >
-                  <option value="Santa Cruz">Santa Cruz</option>
-                  <option value="La Paz">La Paz</option>
-                  <option value="Cochabamba">Cochabamba</option>
-                  <option value="Oruro">Oruro</option>
-                  <option value="Potosí">Potosí</option>
-                  <option value="Chuquisaca">Chuquisaca</option>
-                  <option value="Tarija">Tarija</option>
-                  <option value="Beni">Beni</option>
-                  <option value="Pando">Pando</option>
-                </select>
+              {/* Sección 2: Dirección y Tarifa Regional */}
+              <div className="space-y-4">
+                <div className="pb-2.5 border-b border-slate-200">
+                  <h4 className="text-xs font-bold text-slate-800 uppercase tracking-wider">
+                    Ubicación y Tarifa Regional
+                  </h4>
+                  <p className="text-[11px] text-slate-500 mt-0.5">
+                    Define la dirección de entrega y la ciudad para aplicar descuentos automáticos.
+                  </p>
+                </div>
+
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1.5">Dirección</label>
+                  <input
+                    {...register("address")}
+                    type="text"
+                    placeholder="Ej. Av. Panamericana #123"
+                    className="w-full px-3.5 py-2.5 border border-slate-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-orange-500"
+                  />
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-start">
+                  <div>
+                    <div className="flex items-center justify-between mb-1.5">
+                      <label className="font-bold text-slate-700">Ciudad de Entrega / Despacho *</label>
+                      <button
+                        type="button"
+                        onClick={() => setIsDiscountModalOpen(true)}
+                        className="text-[11px] font-semibold text-orange-600 hover:text-orange-700 hover:underline cursor-pointer"
+                      >
+                        + Gestionar Descuentos
+                      </button>
+                    </div>
+                    <select
+                      {...register("city", { required: "La ciudad es obligatoria" })}
+                      className="w-full px-3.5 py-2.5 border border-slate-300 rounded-lg text-sm font-semibold focus:ring-2 focus:ring-orange-500 bg-white cursor-pointer"
+                    >
+                      {cityDiscounts.map((cd) => (
+                        <option key={cd.id} value={cd.city}>
+                          {cd.city} {cd.discount_percentage > 0 ? `(${cd.discount_percentage}% de descuento)` : "(Tarifa base)"}
+                        </option>
+                      ))}
+                      <option value="Otra Ciudad">Otra Ciudad...</option>
+                    </select>
+
+                    {currentCityDiscount > 0 ? (
+                      <div className="mt-2 p-2.5 bg-emerald-50 border border-emerald-200 rounded-lg text-[11px] text-emerald-800 font-semibold flex items-center gap-1.5">
+                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                        <span>
+                          Esta ciudad cuenta con un <strong>{currentCityDiscount}% de descuento automático</strong> en sus pedidos.
+                        </span>
+                      </div>
+                    ) : (
+                      <p className="text-[11px] text-slate-400 mt-1.5">Tarifa base estándar sin descuento regional.</p>
+                    )}
+                  </div>
+
+                  <div>
+                    <label className="block font-bold text-slate-700 mb-1.5">Departamento</label>
+                    <select
+                      {...register("department")}
+                      className="w-full px-3.5 py-2.5 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-orange-500 bg-white cursor-pointer"
+                    >
+                      <option value="Santa Cruz">Santa Cruz</option>
+                      <option value="La Paz">La Paz</option>
+                      <option value="Cochabamba">Cochabamba</option>
+                      <option value="Oruro">Oruro</option>
+                      <option value="Potosí">Potosí</option>
+                      <option value="Chuquisaca">Chuquisaca</option>
+                      <option value="Tarija">Tarija</option>
+                      <option value="Beni">Beni</option>
+                      <option value="Pando">Pando</option>
+                    </select>
+                  </div>
+                </div>
               </div>
 
-              <div className="pt-4 border-t border-slate-200 flex items-center justify-end space-x-3">
+              <div className="pt-4 border-t border-slate-200 flex flex-col-reverse sm:flex-row sm:justify-end gap-3">
                 <button
                   type="button"
                   onClick={() => setIsModalOpen(false)}
-                  className="px-4 py-2 text-sm text-slate-600 hover:text-slate-800 font-medium"
+                  className="px-6 py-2.5 text-sm bg-white border border-slate-300 text-slate-700 hover:bg-slate-50 font-semibold rounded-lg cursor-pointer"
                 >
                   Cancelar
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 text-sm bg-orange-600 hover:bg-orange-500 text-white font-semibold rounded-lg shadow-sm cursor-pointer"
+                  className="px-7 py-2.5 text-sm bg-orange-600 hover:bg-orange-500 text-white font-bold rounded-lg shadow-sm cursor-pointer"
                 >
                   {editingCustomer ? "Guardar Cambios" : "Guardar Cliente"}
                 </button>
               </div>
-            </form>
+            </div>
+          </form>
         </div>
       )}
 
