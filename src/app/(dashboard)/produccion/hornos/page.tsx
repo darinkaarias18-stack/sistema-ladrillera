@@ -820,8 +820,8 @@ export default function HornosPage() {
               </button>
             </div>
 
-            <form onSubmit={handleSaveIngreso} className="p-6 space-y-5 text-xs flex-1">
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <form onSubmit={handleSaveIngreso} className="p-5 sm:p-6 space-y-5 text-xs flex-1 max-w-5xl mx-auto w-full">
+              <div className="p-4 bg-slate-50/70 rounded-xl border border-slate-200 grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div>
                   <label className="font-bold text-slate-700 block mb-1">Horno Destino *</label>
                   <select
@@ -982,25 +982,13 @@ export default function HornosPage() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="p-4 bg-slate-50/70 rounded-xl border border-slate-200 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 <div>
-                  <label className="font-bold text-slate-700 block mb-1">Temperatura Objetivo (°C)</label>
-                  <input
-                    type="number"
-                    value={ingresoForm.temperatura_estimada}
-                    onChange={(e) => setIngresoForm({ ...ingresoForm, temperatura_estimada: Number(e.target.value) })}
-                    className="w-full bg-slate-50 border border-slate-300 rounded-lg p-2.5 font-semibold font-mono"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="font-bold text-slate-700 block mb-1">Maestro Quemador / Responsable *</label>
+                  <label className="font-bold text-slate-700 block mb-1">Maestro Quemador *</label>
                   <select
                     value={ingresoForm.quemador_id}
                     onChange={(e) => setIngresoForm({ ...ingresoForm, quemador_id: e.target.value })}
-                    className="w-full bg-slate-50 border border-slate-300 rounded-lg p-2.5 font-semibold text-slate-800"
+                    className="w-full bg-white border border-slate-300 rounded-lg p-2.5 font-semibold text-slate-800"
                   >
                     {employees.map((emp) => (
                       <option key={emp.id} value={emp.id}>
@@ -1011,19 +999,29 @@ export default function HornosPage() {
                 </div>
 
                 <div>
+                  <label className="font-bold text-slate-700 block mb-1">Temperatura Objetivo (°C)</label>
+                  <input
+                    type="number"
+                    value={ingresoForm.temperatura_estimada}
+                    onChange={(e) => setIngresoForm({ ...ingresoForm, temperatura_estimada: Number(e.target.value) })}
+                    className="w-full bg-white border border-slate-300 rounded-lg p-2.5 font-semibold font-mono"
+                  />
+                </div>
+
+                <div>
                   <label className="font-bold text-slate-700 block mb-1">Combustible / Insumo</label>
                   <input
                     type="text"
                     value={ingresoForm.combustible}
                     onChange={(e) => setIngresoForm({ ...ingresoForm, combustible: e.target.value })}
-                    className="w-full bg-slate-50 border border-slate-300 rounded-lg p-2.5"
+                    className="w-full bg-white border border-slate-300 rounded-lg p-2.5"
                     placeholder="Gas natural, aserrín, leña..."
                   />
                 </div>
 
                 <div>
                   <label className="font-bold text-slate-700 block mb-1">
-                    Cantidad de Combustible <span className="text-slate-400 font-normal">(opcional)</span>
+                    Cant. Combustible <span className="text-slate-400 font-normal">(opc.)</span>
                   </label>
                   <input
                     type="number"
@@ -1031,8 +1029,8 @@ export default function HornosPage() {
                     step="any"
                     value={ingresoForm.combustible_cantidad}
                     onChange={(e) => setIngresoForm({ ...ingresoForm, combustible_cantidad: e.target.value })}
-                    className="w-full bg-slate-50 border border-slate-300 rounded-lg p-2.5 font-mono"
-                    placeholder="Ej. 120 (kg / m³ / cargas)"
+                    className="w-full bg-white border border-slate-300 rounded-lg p-2.5 font-mono"
+                    placeholder="Ej. 120 (kg / m³)"
                   />
                 </div>
               </div>
