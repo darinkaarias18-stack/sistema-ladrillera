@@ -157,7 +157,12 @@ class SupabaseSyncEngine {
       });
 
       if (!response.ok) {
-        throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+        const errJson = await response.json().catch(() => null);
+        const serverMsg = errJson?.error || `HTTP ${response.status}: ${response.statusText}`;
+        this.lastError = serverMsg;
+        this.status = "error";
+        console.warn("Sync GET /api/sync warning:", serverMsg);
+        return false;
       }
 
       const json = await response.json();
@@ -200,7 +205,7 @@ class SupabaseSyncEngine {
       return true;
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Error al conectar con Supabase";
-      console.error("Error pulling from Supabase:", err);
+      console.warn("Error pulling from Supabase:", msg);
       this.lastError = msg;
       this.status = typeof navigator !== "undefined" && !navigator.onLine ? "offline" : "error";
       return false;
