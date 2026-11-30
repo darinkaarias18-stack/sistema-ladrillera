@@ -8,6 +8,9 @@ import { Order, Customer, BrickType, InventoryStock, Employee, DeliveryType, Ord
 import { useEffect, useState, useMemo } from "react";
 import { Plus, X, PackageOpen, Calendar, MapPin, AlertCircle, Printer, Trash2, Phone, Percent, MessageCircle, Flame, CheckCircle2, LayoutGrid, List, ArrowRight, GripVertical } from "lucide-react";
 import { useForm, useWatch } from "react-hook-form";
+import { canEditOrDelete } from "@/lib/role-validator";
+import { getCurrentUserSession } from "@/actions/auth";
+import { supabaseSync } from "@/lib/supabase-sync";
 
 interface OrderInput {
   orderType: OrderFulfillmentType;
@@ -43,6 +46,7 @@ export default function PedidosPage() {
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<"todos" | "por_producir" | "listo_en_bodega" | "entregado" | "cancelado">("todos");
   const [paymentFilter, setPaymentFilter] = useState<"todos" | OrderPaymentStatus>("todos");
+  const [currentUserRole, setCurrentUserRole] = useState(store.getCurrentRole());
   const [viewMode, setViewMode] = useState<"lista" | "tablero">("lista");
   const [draggedOrderId, setDraggedOrderId] = useState<string | null>(null);
   const [dragOverColumn, setDragOverColumn] = useState<string | null>(null);
@@ -165,6 +169,42 @@ export default function PedidosPage() {
       events.forEach((ev) => window.removeEventListener(ev, loadData));
     };
   }, [search, statusFilter, paymentFilter]);
+
+  useEffect(() => {
+    const syncRole = async () => {
+      try {
+        const session = await getCurrentUserSession();
+        if (session?.role) {
+          setCurrentUserRole(session.role);
+        }
+      } catch {}
+    };
+    syncRole();
+    const onRoleChange = (ev: Event) => {
+      const customEv = ev as CustomEvent;
+      setCurrentUserRole(customEv?.detail || store.getCurrentRole());
+    };
+    window.addEventListener("erp_role_changed", onRoleChange);
+    return () => window.removeEventListener("erp_role_changed", onRoleChange);
+  }, []);
+
+  const allowEditOrDelete = canEditOrDelete(currentUserRole);
+
+  const handleDeleteOrder = async (order: Order) => {
+    if (!allowEditOrDelete) return;
+    const shortId = order.id.slice(-6).toUpperCase();
+    const clientName = order.customer?.name || "Cliente";
+    if (!window.confirm(`¿Estás seguro de eliminar definitivamente el pedido #${shortId} de "${clientName}"?\n\nEsta acción no se puede deshacer.`)) {
+      return;
+    }
+    const res = await supabaseSync.pushChangeDetailed("orders", "delete", undefined, order.id);
+    if (!res.success) {
+      window.alert(`No se pudo eliminar el pedido en Supabase:\n\n${res.error || "Error desconocido"}`);
+      return;
+    }
+    store.deleteOrder(order.id, true);
+    loadData();
+  };
 
   // Update default price when brick type changes
   useEffect(() => {
@@ -946,6 +986,15 @@ export default function PedidosPage() {
                             >
                               <Printer className="w-4 h-4" />
                             </button>
+                            {allowEditOrDelete && (
+                              <button
+                                onClick={() => handleDeleteOrder(order)}
+                                className="bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 p-2 rounded-lg transition-colors shadow-2xs flex items-center justify-center"
+                                title="Eliminar Pedido"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            )}
                           </div>
                         </td>
                       </tr>

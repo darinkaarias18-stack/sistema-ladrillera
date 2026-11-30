@@ -1820,6 +1820,32 @@ class MemoryStore {
     return order;
   }
 
+  deleteOrder(orderId: string, skipSync = false): boolean {
+    const idx = this.orders.findIndex((o) => o.id === orderId);
+    if (idx === -1) return false;
+    const order = this.orders[idx];
+    this.orders.splice(idx, 1);
+
+    if (!skipSync) {
+      supabaseSync.pushChange("orders", "delete", undefined, orderId);
+    }
+
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new CustomEvent("erp_orders_updated"));
+      window.dispatchEvent(new CustomEvent("erp_inventory_updated"));
+    }
+
+    AuditLogger.log({
+      action: "DELETE",
+      severity: "high",
+      module: "ventas",
+      entity_id: orderId,
+      description: `Eliminación definitiva de pedido #${order.id.slice(-6).toUpperCase()} (${order.customer?.name || "Cliente"})`,
+    });
+
+    return true;
+  }
+
   // PAYROLL & ADVANCES
   getPayrollPeriods() {
     return [...this.payrollPeriods].sort((a, b) => b.start_date.localeCompare(a.start_date));
