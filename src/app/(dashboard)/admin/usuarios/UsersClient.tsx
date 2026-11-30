@@ -21,7 +21,8 @@ import {
   CheckSquare,
   Square,
   ShieldAlert,
-  ShieldCheck
+  ShieldCheck,
+  ArrowLeft
 } from "lucide-react"
 import { getCurrentUserSession } from "@/actions/auth"
 import {
@@ -412,6 +413,8 @@ export function UsersClient({ initialProfiles, currentUserRole, employees: propE
 
   return (
     <div className="space-y-6">
+      {!isModalOpen && (
+      <>
       {/* Resumen Dark Card */}
       <div className="bg-slate-900 rounded-2xl p-6 sm:p-8 shadow-xl flex flex-col sm:flex-row justify-between items-start sm:items-center gap-6">
         <div>
@@ -593,197 +596,199 @@ export function UsersClient({ initialProfiles, currentUserRole, employees: propE
           </table>
         </div>
       </div>
+      </>
+      )}
 
-      {/* Modal Crear / Editar Usuario con Selección de Módulos */}
+      {/* Vista Completa Crear / Editar Usuario con Selección de Módulos (respetando el menú lateral) */}
       {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 overflow-y-auto">
-          <div 
-            className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs transition-opacity" 
-            onClick={() => setIsModalOpen(false)}
-          />
-          <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden animate-in zoom-in-95 duration-200 z-10 my-8">
-            {/* Header Fijo */}
-            <div className="flex items-center justify-between p-5 border-b border-slate-100 bg-slate-50 shrink-0">
-              <div>
-                <h2 className="text-lg font-bold text-slate-900">
-                  {editingProfile ? "Editar Usuario y Permisos" : "Registrar Nuevo Usuario"}
-                </h2>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  Define el rol del usuario y activa los módulos que podrá visualizar en el sistema.
-                </p>
-              </div>
-              <button 
-                onClick={() => setIsModalOpen(false)}
-                className="text-slate-400 hover:text-slate-600 p-1.5 rounded-lg hover:bg-slate-200/60 transition cursor-pointer"
-              >
-                <X className="w-5 h-5" />
-              </button>
+        <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden animate-in fade-in duration-200">
+          {/* Header */}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-5 sm:p-6 border-b border-slate-200 bg-slate-900 text-white">
+            <div>
+              <h2 className="text-xl font-bold text-white">
+                {editingProfile ? "Editar Usuario y Permisos" : "Registrar Nuevo Usuario"}
+              </h2>
+              <p className="text-xs sm:text-sm text-slate-300 mt-0.5">
+                Define los datos de acceso, rol del usuario y activa los módulos que podrá visualizar en el sistema.
+              </p>
             </div>
-            
-            <form onSubmit={handleSubmit} className="flex flex-col flex-1 overflow-hidden min-h-0">
-              <div className="p-6 space-y-4 overflow-y-auto flex-1">
-                {error && (
-                  <div className="bg-red-50 text-red-600 p-3 rounded-lg text-sm border border-red-100">
-                    {error}
-                  </div>
-                )}
+            <button
+              type="button"
+              onClick={() => setIsModalOpen(false)}
+              className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-sm font-medium border border-slate-700 transition cursor-pointer self-start sm:self-auto"
+            >
+              <ArrowLeft className="w-4 h-4" />
+              Volver a Lista
+            </button>
+          </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">
-                      Nombre Completo *
-                    </label>
+          <form onSubmit={handleSubmit}>
+            <div className="p-5 sm:p-6 space-y-6">
+              {error && (
+                <div className="bg-red-50 text-red-600 p-3.5 rounded-xl text-sm border border-red-200 font-medium">
+                  {error}
+                </div>
+              )}
 
-                    <div className="space-y-1.5">
+              <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+                {/* Columna Izquierda: Datos y Rol */}
+                <div className="xl:col-span-5 space-y-4 bg-slate-50/70 p-5 rounded-xl border border-slate-200">
+                  <h3 className="text-xs font-bold text-slate-800 uppercase tracking-wider pb-2 border-b border-slate-200">
+                    Datos de Cuenta y Rol
+                  </h3>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-1 gap-4">
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 mb-1">
+                        Nombre Completo *
+                      </label>
+                      <div className="space-y-1.5">
+                        <div className="relative">
+                          <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                            <UserPlus className="h-4 w-4 text-slate-400" />
+                          </div>
+                          <input
+                            name="full_name"
+                            type="text"
+                            value={fullNameValue}
+                            onChange={(e) => setFullNameValue(e.target.value)}
+                            required
+                            className="block w-full pl-9 pr-3 py-2 border border-slate-300 rounded-lg focus:ring-orange-500 focus:border-orange-500 text-sm bg-white"
+                            placeholder="Nombre y Apellidos"
+                          />
+                        </div>
+                        {employeeList.length > 0 && (
+                          <select
+                            id="select-nomina-empleados"
+                            value={selectedEmployeeId}
+                            onChange={handleEmployeeChange}
+                            className="block w-full py-1.5 px-2.5 border border-slate-200 rounded-lg text-xs bg-white text-slate-600 cursor-pointer"
+                          >
+                            <option value="">-- O seleccionar de Nómina de Empleados --</option>
+                            {employeeList.map((emp) => (
+                              <option key={emp.id} value={emp.id}>
+                                {emp.full_name} — {emp.position}
+                              </option>
+                            ))}
+                          </select>
+                        )}
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 mb-1">Cargo *</label>
                       <div className="relative">
                         <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                          <UserPlus className="h-4 w-4 text-slate-400" />
+                          <Briefcase className="h-4 w-4 text-slate-400" />
                         </div>
                         <input
-                          name="full_name"
+                          name="position"
                           type="text"
-                          value={fullNameValue}
-                          onChange={(e) => setFullNameValue(e.target.value)}
+                          value={positionValue}
+                          onChange={(e) => setPositionValue(e.target.value)}
                           required
                           className="block w-full pl-9 pr-3 py-2 border border-slate-300 rounded-lg focus:ring-orange-500 focus:border-orange-500 text-sm bg-white"
-                          placeholder="Nombre y Apellidos"
+                          placeholder="Ej. Cajero Turno Mañana"
                         />
                       </div>
-                      {employeeList.length > 0 && (
-                        <select
-                          id="select-nomina-empleados"
-                          value={selectedEmployeeId}
-                          onChange={handleEmployeeChange}
-                          className="block w-full py-1.5 px-2.5 border border-slate-200 rounded-lg text-xs bg-slate-50 text-slate-600 cursor-pointer"
-                        >
-                          <option value="">-- O seleccionar de Nómina de Empleados --</option>
-                          {employeeList.map((emp) => (
-                            <option key={emp.id} value={emp.id}>
-                              {emp.full_name} — {emp.position}
-                            </option>
-                          ))}
-                        </select>
-                      )}
                     </div>
-                  </div>
 
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">Cargo *</label>
-                    <div className="relative">
-                      <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                        <Briefcase className="h-4 w-4 text-slate-400" />
-                      </div>
-                      <input
-                        name="position"
-                        type="text"
-                        value={positionValue}
-                        onChange={(e) => setPositionValue(e.target.value)}
-                        required
-                        className="block w-full pl-9 pr-3 py-2 border border-slate-300 rounded-lg focus:ring-orange-500 focus:border-orange-500 text-sm bg-white"
-                        placeholder="Ej. Cajero Turno Mañana"
-                      />
-                    </div>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">
-                      Correo Electrónico *
-                      {editingProfile && (isSuperAdmin || activeRole === "admin") && (
-                        <span className="ml-1.5 text-[10px] text-orange-600 font-semibold bg-orange-50 px-1.5 py-0.5 rounded border border-orange-200">
-                          Editable
-                        </span>
-                      )}
-                    </label>
-                    <div className="relative">
-                      <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                        <Mail className="h-4 w-4 text-slate-400" />
-                      </div>
-                      <input
-                        name="email"
-                        type="email"
-                        value={emailValue}
-                        onChange={(e) => setEmailValue(e.target.value)}
-                        required
-                        disabled={editingProfile ? (!isSuperAdmin && activeRole !== "admin") : false}
-                        className="block w-full pl-9 pr-3 py-2 border border-slate-300 rounded-lg focus:ring-orange-500 focus:border-orange-500 text-sm disabled:bg-slate-100 disabled:text-slate-500 bg-white"
-                        placeholder="usuario@empresa.com"
-                      />
-                    </div>
-                  </div>
-
-                  <div>
-                    <div className="flex items-center justify-between mb-1">
-                      <label className="block text-xs font-semibold text-slate-700">
-                        {editingProfile ? "Asignar Nueva Contraseña" : "Contraseña *"}
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 mb-1">
+                        Correo Electrónico *
+                        {editingProfile && (isSuperAdmin || activeRole === "admin") && (
+                          <span className="ml-1.5 text-[10px] text-orange-600 font-semibold bg-orange-50 px-1.5 py-0.5 rounded border border-orange-200">
+                            Editable
+                          </span>
+                        )}
                       </label>
+                      <div className="relative">
+                        <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                          <Mail className="h-4 w-4 text-slate-400" />
+                        </div>
+                        <input
+                          name="email"
+                          type="email"
+                          value={emailValue}
+                          onChange={(e) => setEmailValue(e.target.value)}
+                          required
+                          disabled={editingProfile ? (!isSuperAdmin && activeRole !== "admin") : false}
+                          className="block w-full pl-9 pr-3 py-2 border border-slate-300 rounded-lg focus:ring-orange-500 focus:border-orange-500 text-sm disabled:bg-slate-100 disabled:text-slate-500 bg-white"
+                          placeholder="usuario@empresa.com"
+                        />
+                      </div>
+                    </div>
+
+                    <div>
+                      <div className="flex items-center justify-between mb-1">
+                        <label className="block text-xs font-semibold text-slate-700">
+                          {editingProfile ? "Asignar Nueva Contraseña" : "Contraseña *"}
+                        </label>
+                        {editingProfile && (
+                          <span className="text-[11px] text-slate-400">
+                            (Opcional)
+                          </span>
+                        )}
+                      </div>
+                      <div className="relative">
+                        <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                          <KeyRound className="h-4 w-4 text-slate-400" />
+                        </div>
+                        <input
+                          name="password"
+                          type="text"
+                          value={passwordValue}
+                          onChange={(e) => setPasswordValue(e.target.value)}
+                          required={!editingProfile}
+                          className="block w-full pl-9 pr-3 py-2 border border-slate-300 rounded-lg focus:ring-orange-500 focus:border-orange-500 text-sm bg-white"
+                          placeholder={editingProfile ? "Escribir nueva contraseña aquí..." : "Mínimo 8 caracteres"}
+                        />
+                      </div>
                       {editingProfile && (
-                        <span className="text-[11px] text-slate-400">
-                          (Dejar en blanco para no cambiar)
-                        </span>
+                        <p className="text-[11px] text-slate-500 mt-1">
+                          Dejar en blanco para mantener la contraseña actual.
+                        </p>
                       )}
                     </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">Rol de Acceso *</label>
                     <div className="relative">
                       <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                        <KeyRound className="h-4 w-4 text-slate-400" />
+                        <Shield className="h-4 w-4 text-slate-400" />
                       </div>
-                      <input
-                        name="password"
-                        type="text"
-                        value={passwordValue}
-                        onChange={(e) => setPasswordValue(e.target.value)}
-                        required={!editingProfile}
-                        className="block w-full pl-9 pr-3 py-2 border border-slate-300 rounded-lg focus:ring-orange-500 focus:border-orange-500 text-sm bg-white"
-                        placeholder={editingProfile ? "Escribir nueva contraseña aquí..." : "Mínimo 8 caracteres"}
-                      />
+                      <select
+                        name="role"
+                        required
+                        value={selectedRole}
+                        onChange={handleRoleChange}
+                        className="block w-full pl-9 pr-3 py-2 border border-slate-300 rounded-lg focus:ring-orange-500 focus:border-orange-500 text-sm bg-white cursor-pointer"
+                      >
+                        {canSelectSuperAdmin && (
+                          <option value="superadmin">Super Administrador (Control Total)</option>
+                        )}
+                        {canSelectAdmin && (
+                          <option value="admin">Administrador (Admin)</option>
+                        )}
+                        <option value="cajero">Cajero/Cajera</option>
+                        <option value="entrega_recepcion">Entrega y Recepción</option>
+                        <option value="ing_produccion">Ing. de Producción</option>
+                        <option value="ventas">Vendedor (Ventas)</option>
+                        <option value="produccion">Operador (Producción)</option>
+                      </select>
                     </div>
-                    {editingProfile && (
-                      <p className="text-[11px] text-slate-500 mt-1">
-                        Puedes escribir una nueva contraseña para actualizar las credenciales de este usuario.
-                      </p>
-                    )}
+                    <p className="text-[11px] text-slate-500 mt-2 leading-relaxed">
+                      {activeRole === "admin"
+                        ? "⚠️ Como Administrador de Planta puedes crear y asignar roles operativos (Cajero, Ventas, Producción, etc.). Por directriz de seguridad estricta, estos roles tendrán acceso a sus módulos pero NO dispondrán de opciones para editar ni eliminar registros."
+                        : "SuperAdmin y Admin poseen facultades plenas de edición y eliminación en todos los módulos; los demás roles operativos creados operan en modo registro y consulta, sin permisos para editar ni eliminar."}
+                    </p>
                   </div>
                 </div>
 
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">Rol de Acceso *</label>
-                  <div className="relative">
-                    <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                      <Shield className="h-4 w-4 text-slate-400" />
-                    </div>
-                    <select
-                      name="role"
-                      required
-                      value={selectedRole}
-                      onChange={handleRoleChange}
-                      className="block w-full pl-9 pr-3 py-2 border border-slate-300 rounded-lg focus:ring-orange-500 focus:border-orange-500 text-sm bg-white cursor-pointer"
-                    >
-                      {/* El rol de SuperAdmin SOLO se muestra si quien está logueado es SuperAdmin y no existe otro */}
-                      {canSelectSuperAdmin && (
-                        <option value="superadmin">Super Administrador (Control Total)</option>
-                      )}
-                      {/* El rol de Admin SOLO se muestra si quien está logueado es SuperAdmin y no existe otro Admin */}
-                      {canSelectAdmin && (
-                        <option value="admin">Administrador (Admin)</option>
-                      )}
-                      <option value="cajero">Cajero/Cajera</option>
-                      <option value="entrega_recepcion">Entrega y Recepción</option>
-                      <option value="ing_produccion">Ing. de Producción</option>
-                      <option value="ventas">Vendedor (Ventas)</option>
-                      <option value="produccion">Operador (Producción)</option>
-                    </select>
-                  </div>
-                  <p className="text-[11px] text-slate-500 mt-1">
-                    {activeRole === "admin"
-                      ? "⚠️ Como Administrador de Planta puedes crear y asignar roles operativos (Cajero, Ventas, Producción, etc.). Por directriz de seguridad estricta, estos roles tendrán acceso a sus módulos pero NO dispondrán de opciones para editar ni eliminar registros."
-                      : "SuperAdmin y Admin poseen facultades plenas de edición y eliminación en todos los módulos; los demás roles operativos creados operan en modo registro y consulta, sin permisos para editar ni eliminar."}
-                  </p>
-                </div>
-
-                {/* SECCIÓN: MÓDULOS HABILITADOS */}
-                <div className="pt-3 border-t border-slate-200">
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
+                {/* Columna Derecha: Módulos Habilitados (expandido completo sin scroll apretado) */}
+                <div className="xl:col-span-7 space-y-3 bg-slate-50/70 p-5 rounded-xl border border-slate-200">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2 border-b border-slate-200">
                     <div>
                       <label className="block text-xs font-bold text-slate-800 uppercase tracking-wider">
                         Módulos Habilitados para este Usuario
@@ -792,25 +797,25 @@ export function UsersClient({ initialProfiles, currentUserRole, employees: propE
                         Selecciona qué módulos y vistas se mostrarán en su menú lateral.
                       </p>
                     </div>
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex items-center gap-1.5 flex-wrap">
                       <button
                         type="button"
                         onClick={handleSelectAll}
-                        className="text-[10px] font-bold text-slate-700 hover:text-orange-600 px-2 py-1 bg-slate-100 hover:bg-orange-50 rounded border border-slate-200 transition cursor-pointer"
+                        className="text-xs font-bold text-slate-700 hover:text-orange-600 px-2.5 py-1 bg-white hover:bg-orange-50 rounded-md border border-slate-200 transition cursor-pointer"
                       >
                         Todos
                       </button>
                       <button
                         type="button"
                         onClick={handleDeselectAll}
-                        className="text-[10px] font-bold text-slate-700 hover:text-red-600 px-2 py-1 bg-slate-100 hover:bg-red-50 rounded border border-slate-200 transition cursor-pointer"
+                        className="text-xs font-bold text-slate-700 hover:text-red-600 px-2.5 py-1 bg-white hover:bg-red-50 rounded-md border border-slate-200 transition cursor-pointer"
                       >
                         Ninguno
                       </button>
                       <button
                         type="button"
                         onClick={handleResetToRoleDefault}
-                        className="text-[10px] font-bold text-slate-700 hover:text-blue-600 px-2 py-1 bg-slate-100 hover:bg-blue-50 rounded border border-slate-200 transition flex items-center gap-1 cursor-pointer"
+                        className="text-xs font-bold text-slate-700 hover:text-blue-600 px-2.5 py-1 bg-white hover:bg-blue-50 rounded-md border border-slate-200 transition flex items-center gap-1 cursor-pointer"
                         title="Restablecer a los módulos recomendados según el rol seleccionado"
                       >
                         <RotateCcw className="w-3 h-3" />
@@ -819,16 +824,15 @@ export function UsersClient({ initialProfiles, currentUserRole, employees: propE
                     </div>
                   </div>
 
-                  <div className="max-h-60 overflow-y-auto space-y-2.5 p-3 bg-slate-50 rounded-xl border border-slate-200 text-xs">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
                     {SYSTEM_MODULES.map((group) => {
-                      // Grupo sin submódulos (ej. Dashboard, Caja, Reportes, Usuarios)
                       if (!group.subModules && group.href) {
                         const isChecked = selectedModules.includes(group.href);
                         return (
                           <label
                             key={group.id}
-                            className={`flex items-start gap-2.5 p-2 rounded-lg border cursor-pointer transition ${
-                              isChecked ? 'bg-orange-50/70 border-orange-300 text-slate-900 font-medium' : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-100/60'
+                            className={`flex items-start gap-2.5 p-3 rounded-xl border cursor-pointer transition ${
+                              isChecked ? 'bg-orange-50/80 border-orange-300 text-slate-900 font-medium shadow-2xs' : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
                             }`}
                           >
                             <input
@@ -838,23 +842,21 @@ export function UsersClient({ initialProfiles, currentUserRole, employees: propE
                               className="mt-0.5 w-4 h-4 text-orange-600 rounded border-slate-300 focus:ring-orange-500 cursor-pointer"
                             />
                             <div>
-                              <span className="font-bold text-slate-800 block">{group.name}</span>
-                              {group.description && <span className="text-[10px] text-slate-500">{group.description}</span>}
+                              <span className="font-bold text-slate-800 block text-xs">{group.name}</span>
+                              {group.description && <span className="text-[11px] text-slate-500 leading-snug block mt-0.5">{group.description}</span>}
                             </div>
                           </label>
                         );
                       }
 
-                      // Grupo con submódulos (Empleados, Producción, Pedidos & Entregas)
                       const subHrefs = group.subModules?.map(s => s.href) || [];
                       const checkedCount = subHrefs.filter(h => selectedModules.includes(h)).length;
                       const allChecked = checkedCount === subHrefs.length && subHrefs.length > 0;
                       const someChecked = checkedCount > 0 && !allChecked;
 
                       return (
-                        <div key={group.id} className="bg-white rounded-lg border border-slate-200 overflow-hidden">
-                          {/* Cabecera del grupo */}
-                          <div className="p-2 bg-slate-100/80 border-b border-slate-200 flex items-center justify-between">
+                        <div key={group.id} className="md:col-span-2 bg-white rounded-xl border border-slate-200 overflow-hidden shadow-2xs">
+                          <div className="px-3.5 py-2.5 bg-slate-100/80 border-b border-slate-200 flex items-center justify-between">
                             <label className="flex items-center gap-2 cursor-pointer select-none">
                               <input
                                 type="checkbox"
@@ -867,20 +869,19 @@ export function UsersClient({ initialProfiles, currentUserRole, employees: propE
                               />
                               <span className="font-bold text-slate-800 text-xs">{group.name}</span>
                             </label>
-                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-200 text-slate-700">
+                            <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-slate-200 text-slate-700">
                               {checkedCount} / {subHrefs.length} activos
                             </span>
                           </div>
 
-                          {/* Submódulos del grupo */}
-                          <div className="p-2 grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                          <div className="p-3 grid grid-cols-1 sm:grid-cols-2 gap-2">
                             {group.subModules?.map((sub) => {
                               const isChecked = selectedModules.includes(sub.href);
                               return (
                                 <label
                                   key={sub.id}
-                                  className={`flex items-start gap-2 p-1.5 rounded-md border cursor-pointer transition select-none ${
-                                    isChecked ? 'bg-orange-50/60 border-orange-200 text-slate-900 font-medium' : 'bg-slate-50/50 border-slate-200 text-slate-600 hover:bg-slate-100'
+                                  className={`flex items-start gap-2.5 p-2.5 rounded-lg border cursor-pointer transition select-none ${
+                                    isChecked ? 'bg-orange-50/70 border-orange-200 text-slate-900 font-medium' : 'bg-slate-50/50 border-slate-200 text-slate-600 hover:bg-slate-100'
                                   }`}
                                 >
                                   <input
@@ -891,7 +892,7 @@ export function UsersClient({ initialProfiles, currentUserRole, employees: propE
                                   />
                                   <div>
                                     <span className="font-semibold text-slate-800 block text-xs">{sub.name}</span>
-                                    {sub.description && <span className="text-[10px] text-slate-400 leading-tight block">{sub.description}</span>}
+                                    {sub.description && <span className="text-[11px] text-slate-400 leading-tight block mt-0.5">{sub.description}</span>}
                                   </div>
                                 </label>
                               );
@@ -901,38 +902,39 @@ export function UsersClient({ initialProfiles, currentUserRole, employees: propE
                       );
                     })}
                   </div>
-                  <div className="flex justify-between items-center text-[11px] text-slate-500 mt-2 px-1">
+
+                  <div className="flex justify-between items-center text-xs text-slate-600 pt-2">
                     <span>Módulos seleccionados:</span>
-                    <span className="font-bold text-slate-800 bg-slate-100 px-2 py-0.5 rounded border border-slate-200">
+                    <span className="font-bold text-slate-800 bg-white px-3 py-1 rounded-lg border border-slate-200">
                       {selectedModules.length} de {totalPossibleModules} habilitados
                     </span>
                   </div>
                 </div>
               </div>
+            </div>
 
-              {/* Footer Fijo */}
-              <div className="p-4 border-t border-slate-200 flex gap-3 bg-slate-50 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => setIsModalOpen(false)}
-                  className="flex-1 py-2.5 bg-white border border-slate-300 text-slate-700 rounded-lg hover:bg-slate-50 transition-colors text-sm font-medium cursor-pointer"
-                >
-                  Cancelar
-                </button>
-                <button
-                  type="submit"
-                  disabled={loading}
-                  className="flex-1 py-2.5 bg-orange-600 hover:bg-orange-700 text-white rounded-lg transition-all text-sm font-bold disabled:opacity-50 shadow-md shadow-orange-900/20 flex items-center justify-center gap-2 cursor-pointer"
-                >
-                  {loading ? (
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                  ) : (
-                    editingProfile ? "Guardar Cambios" : "Crear Usuario"
-                  )}
-                </button>
-              </div>
-            </form>
-          </div>
+            {/* Footer */}
+            <div className="px-6 py-4 border-t border-slate-200 flex flex-col-reverse sm:flex-row sm:justify-end gap-3 bg-slate-50">
+              <button
+                type="button"
+                onClick={() => setIsModalOpen(false)}
+                className="px-6 py-2.5 bg-white border border-slate-300 text-slate-700 rounded-lg hover:bg-slate-50 transition-colors text-sm font-medium cursor-pointer"
+              >
+                Cancelar
+              </button>
+              <button
+                type="submit"
+                disabled={loading}
+                className="px-8 py-2.5 bg-orange-600 hover:bg-orange-700 text-white rounded-lg transition-all text-sm font-bold disabled:opacity-50 shadow-md shadow-orange-900/20 flex items-center justify-center gap-2 cursor-pointer"
+              >
+                {loading ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : (
+                  editingProfile ? "Guardar Cambios" : "Crear Usuario"
+                )}
+              </button>
+            </div>
+          </form>
         </div>
       )}
 
