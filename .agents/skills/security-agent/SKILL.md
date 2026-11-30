@@ -65,7 +65,7 @@ El Security Agent clasifica los incidentes de seguridad en tres niveles:
 ## 4. Matriz de Defensa OWASP Top 10 en Next.js
 
 1. **A01: Broken Access Control**: Mitigado mediante `validateServerActionRole()` en cada acción + `canAccessRoute()` en layouts + RLS en PostgreSQL.
-2. **A02: Cryptographic Failures**: Cookies seguras `HttpOnly`, `SameSite=Lax`, HTTPS forzado en producción (`https://sistema-ladrillera.vercel.app`).
+2. **A02: Cryptographic Failures**: Cookies seguras `HttpOnly`, `SameSite=Lax`, HTTPS forzado en producción (`https://www.incegua.com`).
 3. **A03: Injection**: Esquemas Zod estrictos en Server Actions impiden inyección SQL o JSON injection.
 4. **A07: Identification and Authentication Failures**: Validación obligatoria de tokens JWT vía `supabase.auth.getUser()`.
 

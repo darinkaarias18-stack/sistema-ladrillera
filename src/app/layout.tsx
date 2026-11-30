@@ -8,6 +8,11 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL(
+    process.env.NEXT_PUBLIC_SITE_URL ||
+      process.env.NEXT_PUBLIC_APP_URL ||
+      "https://www.incegua.com"
+  ),
   title: "ERP Fábrica de Ladrillos - Sistema de Gestión de Operaciones",
   description: "ERP integral para producción, vaciados diarios, inventarios, ventas y planillas a destajo para fábrica de ladrillos.",
 };

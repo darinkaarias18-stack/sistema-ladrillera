@@ -1472,14 +1472,11 @@ export default function PedidosPage() {
                         className="w-full px-3 py-1.5 border border-slate-200 rounded-lg text-sm focus:ring-2 focus:ring-orange-500 bg-white"
                       >
                         <option value="">Seleccionar...</option>
-                        {brickTypes.map((b) => {
-                          const freeStock = getFreeStockForBrick(b.id, true);
-                          return (
-                            <option key={b.id} value={b.id}>
-                              {b.name} (Libre: {freeStock.toLocaleString("es-BO")} un. - Bs. {b.sale_price})
-                            </option>
-                          );
-                        })}
+                        {brickTypes.map((b) => (
+                          <option key={b.id} value={b.id}>
+                            {b.name}
+                          </option>
+                        ))}
                       </select>
                     </div>
                     <div className="col-span-6 md:col-span-3">
@@ -1510,6 +1507,16 @@ export default function PedidosPage() {
                         : "bg-white border-slate-200"
                     }`}>
                       <div className="text-xs flex flex-wrap items-center gap-x-2 gap-y-1">
+                        <span
+                          className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${
+                            availableStock > 0
+                              ? "bg-emerald-100 text-emerald-800"
+                              : "bg-red-100 text-red-700"
+                          }`}
+                        >
+                          {availableStock > 0 ? "Con stock" : "Sin stock"}
+                        </span>
+                        <span className="text-slate-300">|</span>
                         <span>
                           <span className="font-semibold text-slate-600">Disponible Libre en Bodega: </span>
                           <span className={`font-bold ${availableStock <= 0 ? (selectedOrderType === "contra_produccion" ? "text-amber-700" : "text-red-600") : "text-emerald-700"}`}>
