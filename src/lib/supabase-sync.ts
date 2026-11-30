@@ -185,6 +185,7 @@ class SupabaseSyncEngine {
 
         // Despachar eventos de actualización a toda la interfaz
         window.dispatchEvent(new CustomEvent("erp_sync_completed", { detail: this.counts }));
+        window.dispatchEvent(new CustomEvent("erp_brick_types_updated"));
         window.dispatchEvent(new CustomEvent("erp_employees_updated"));
         window.dispatchEvent(new CustomEvent("erp_customers_updated"));
         window.dispatchEvent(new CustomEvent("erp_batches_updated"));

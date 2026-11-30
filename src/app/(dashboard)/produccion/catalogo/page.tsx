@@ -223,8 +223,10 @@ export default function CatalogoProductosPage() {
     loadData();
     const handleUpdate = () => loadData();
     window.addEventListener("erp_brick_types_updated", handleUpdate);
+    window.addEventListener("erp_sync_completed", handleUpdate);
     return () => {
       window.removeEventListener("erp_brick_types_updated", handleUpdate);
+      window.removeEventListener("erp_sync_completed", handleUpdate);
     };
   }, []);
 

@@ -180,6 +180,11 @@ export async function GET() {
       admin.from("city_discounts").select("*").order("city")
     ]);
 
+    const criticalError = employeesRes.error || brickTypesRes.error;
+    if (criticalError) {
+      throw new Error(`Error consultando Supabase: ${criticalError.message}`);
+    }
+
     // Ocultar información salarial y PII sensible a roles sin permiso de planilla
     const sanitizedEmployees = (employeesRes.data || []).map((emp: Record<string, unknown>) => {
       if (canViewPayroll) return emp;

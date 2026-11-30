@@ -305,7 +305,7 @@ class MemoryStore {
         const saved = localStorage.getItem("erp_brick_types");
         if (saved) {
           const parsed = JSON.parse(saved);
-          if (Array.isArray(parsed)) {
+          if (Array.isArray(parsed) && parsed.length > 0) {
             this.brickTypes = parsed.map((item: BrickType) => ({
               ...item,
               image_url: item.image_url || getBrickImageUrl(item),
@@ -313,7 +313,10 @@ class MemoryStore {
             return;
           }
         }
-        this.brickTypes = [];
+        this.brickTypes = INITIAL_BRICK_TYPES.map((item) => ({
+          ...item,
+          image_url: item.image_url || getBrickImageUrl(item),
+        }));
       } catch (e) {
         console.error("Error reading erp_brick_types from localStorage", e);
       }
