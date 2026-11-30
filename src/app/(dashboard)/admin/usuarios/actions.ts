@@ -32,6 +32,7 @@ export async function createUserAction(formData: FormData) {
   const password = formData.get("password") as string
   const full_name = formData.get("full_name") as string
   const position = formData.get("position") as string
+  const whatsapp = ((formData.get("whatsapp") as string) || "").trim()
   const role = formData.get("role") as string
   const allowed_modules_raw = formData.get("allowed_modules") as string
 
@@ -68,6 +69,7 @@ export async function createUserAction(formData: FormData) {
       role,
       full_name,
       position,
+      whatsapp,
       allowed_modules,
     }
   })
@@ -218,6 +220,7 @@ export async function updateUserAction(formData: FormData) {
   const targetUserId = formData.get("id") as string
   const full_name = formData.get("full_name") as string
   const position = formData.get("position") as string
+  const whatsapp = ((formData.get("whatsapp") as string) || "").trim()
   const role = formData.get("role") as string
   const email = (formData.get("email") as string)?.trim()
   const password = (formData.get("password") as string)?.trim() // opcional
@@ -270,6 +273,7 @@ export async function updateUserAction(formData: FormData) {
       role,
       full_name,
       position,
+      whatsapp,
       allowed_modules,
     }
   };

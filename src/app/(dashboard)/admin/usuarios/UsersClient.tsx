@@ -22,7 +22,8 @@ import {
   Square,
   ShieldAlert,
   ShieldCheck,
-  ArrowLeft
+  ArrowLeft,
+  Phone
 } from "lucide-react"
 import { getCurrentUserSession } from "@/actions/auth"
 import {
@@ -55,6 +56,7 @@ export function UsersClient({ initialProfiles, currentUserRole, employees: propE
   const [fullNameValue, setFullNameValue] = useState<string>("")
   const [positionValue, setPositionValue] = useState<string>("")
   const [emailValue, setEmailValue] = useState<string>("")
+  const [whatsappValue, setWhatsappValue] = useState<string>("")
   const [passwordValue, setPasswordValue] = useState<string>("")
 
   // Form states for modules & role
@@ -144,6 +146,7 @@ export function UsersClient({ initialProfiles, currentUserRole, employees: propE
     formData.set("full_name", finalFullName)
     formData.set("position", finalPosition)
     formData.set("email", emailValue.trim())
+    formData.set("whatsapp", whatsappValue.trim())
     if (passwordValue.trim()) {
       formData.set("password", passwordValue.trim())
     }
@@ -268,6 +271,7 @@ export function UsersClient({ initialProfiles, currentUserRole, employees: propE
     }
 
     setEmailValue(profile.email || "")
+    setWhatsappValue(profile.whatsapp || "")
     setPasswordValue("")
 
     setError(null)
@@ -285,6 +289,7 @@ export function UsersClient({ initialProfiles, currentUserRole, employees: propE
     setFullNameValue("")
     setPositionValue("")
     setEmailValue("")
+    setWhatsappValue("")
     setPasswordValue("")
     setError(null)
     setIsModalOpen(true)
@@ -715,6 +720,25 @@ export function UsersClient({ initialProfiles, currentUserRole, employees: propE
                           disabled={editingProfile ? (!isSuperAdmin && activeRole !== "admin") : false}
                           className="block w-full pl-9 pr-3 py-2 border border-slate-300 rounded-lg focus:ring-orange-500 focus:border-orange-500 text-sm disabled:bg-slate-100 disabled:text-slate-500 bg-white"
                           placeholder="usuario@empresa.com"
+                        />
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 mb-1">
+                        Número de WhatsApp
+                      </label>
+                      <div className="relative">
+                        <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                          <Phone className="h-4 w-4 text-emerald-500" />
+                        </div>
+                        <input
+                          name="whatsapp"
+                          type="tel"
+                          value={whatsappValue}
+                          onChange={(e) => setWhatsappValue(e.target.value)}
+                          className="block w-full pl-9 pr-3 py-2 border border-slate-300 rounded-lg focus:ring-orange-500 focus:border-orange-500 text-sm bg-white"
+                          placeholder="Ej. +591 71234567"
                         />
                       </div>
                     </div>

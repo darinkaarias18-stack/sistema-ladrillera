@@ -88,6 +88,7 @@ export default async function UsuariosPage() {
       full_name: authUser?.user_metadata?.full_name || p.full_name,
       position: authUser?.user_metadata?.position || p.position,
       email: authUser?.email || p.email,
+      whatsapp: authUser?.user_metadata?.whatsapp || "",
       allowed_modules: metaAllowedModules || [],
     };
   });
@@ -101,6 +102,7 @@ export default async function UsuariosPage() {
       position: u.user_metadata?.position || "",
       role: (u.user_metadata?.role || "cajero") as any,
       email: u.email || "",
+      whatsapp: u.user_metadata?.whatsapp || "",
       created_at: u.created_at,
       allowed_modules: u.user_metadata?.allowed_modules || [],
     }));

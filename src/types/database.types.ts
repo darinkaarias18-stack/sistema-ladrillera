@@ -41,6 +41,7 @@ export interface Profile {
   role: UserRole;
   email?: string;
   position?: string;
+  whatsapp?: string;
   allowed_modules?: string[];
   created_at: string;
 }
