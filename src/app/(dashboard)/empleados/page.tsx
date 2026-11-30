@@ -162,15 +162,22 @@ export default function EmpleadosPage() {
   const confirmDelete = async () => {
     if (!employeeToDelete || !allowEditOrDelete) return;
     setIsDeleting(true);
-    store.deleteEmployee(employeeToDelete.id);
     try {
-      await deleteEmployeeAction(employeeToDelete.id);
-    } catch (e) {
-      console.error(e);
-    } finally {
-      setIsDeleting(false);
+      const res = await deleteEmployeeAction(employeeToDelete.id);
+      if (!res?.success) {
+        window.alert(
+          `No se pudo eliminar al empleado "${employeeToDelete.full_name}":\n\n${res?.error || "Error al eliminar en Supabase."}`
+        );
+        return;
+      }
+      store.deleteEmployee(employeeToDelete.id, true);
       setEmployeeToDelete(null);
       loadData();
+    } catch (e) {
+      console.error(e);
+      window.alert("Error de red o del servidor al intentar eliminar el empleado en Supabase.");
+    } finally {
+      setIsDeleting(false);
     }
   };
 

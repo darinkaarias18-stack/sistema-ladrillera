@@ -24,6 +24,7 @@ import {
 } from "lucide-react";
 import { canEditOrDelete } from "@/lib/role-validator";
 import { getCurrentUserSession } from "@/actions/auth";
+import { supabaseSync } from "@/lib/supabase-sync";
 
 export default function PlanillasPage() {
   const [periods, setPeriods] = useState<PayrollPeriod[]>([]);
@@ -395,10 +396,15 @@ export default function PlanillasPage() {
     loadData();
   };
 
-  const handleRemoveEmployee = (detailId: string, empName?: string) => {
+  const handleRemoveEmployee = async (detailId: string, empName?: string) => {
     if (!allowEditOrDelete) return;
     if (!confirm(`¿Desea retirar a "${empName || 'este empleado'}" de esta planilla?`)) return;
-    store.removeEmployeeFromPayroll(detailId);
+    const res = await supabaseSync.pushChangeDetailed("payroll_details", "delete", undefined, detailId);
+    if (!res.success) {
+      window.alert(`No se pudo retirar de la planilla en Supabase:\n\n${res.error || "Error desconocido"}`);
+      return;
+    }
+    store.removeEmployeeFromPayroll(detailId, true);
     loadData();
   };
 

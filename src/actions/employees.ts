@@ -111,15 +111,28 @@ export async function deleteEmployeeAction(id: string) {
   const admin = getSupabaseAdminClient();
   if (admin) {
     const { error } = await admin.from("employees").delete().eq("id", id);
-    if (error) return { success: false, error: error.message };
+    if (error) {
+      let friendlyError = error.message;
+      if (error.code === "23503") {
+        friendlyError =
+          "No se puede eliminar este empleado porque tiene registros vinculados en Producción, Hornos, Asistencia o Planillas (restricción de llave foránea). Puedes editarlo y marcarlo como Inactivo.";
+      } else if (error.code === "42501") {
+        friendlyError = "Operación denegada por políticas de seguridad RLS en la tabla de empleados.";
+      }
+      return { success: false, error: friendlyError };
+    }
     revalidatePath("/empleados");
+    revalidatePath("/empleados/asistencia");
     revalidatePath("/admin/usuarios");
     revalidatePath("/planillas");
+    revalidatePath("/produccion");
+    revalidatePath("/produccion/hornos");
     return { success: true };
   }
 
   const deleted = store.deleteEmployee(id);
   revalidatePath("/empleados");
+  revalidatePath("/empleados/asistencia");
   revalidatePath("/admin/usuarios");
   revalidatePath("/planillas");
   return { success: deleted };

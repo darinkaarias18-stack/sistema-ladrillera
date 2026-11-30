@@ -154,7 +154,10 @@ export async function GET() {
       advancesRes,
       cashRes,
       attendanceRes,
-      settlementsRes
+      settlementsRes,
+      hornoCyclesRes,
+      patioDespachosRes,
+      cityDiscountsRes
     ] = await Promise.all([
       admin.from("employees").select("*").order("full_name"),
       admin.from("brick_types").select("*").order("name"),
@@ -171,7 +174,10 @@ export async function GET() {
       canViewPayroll ? admin.from("employee_advances").select("*").order("advance_date", { ascending: false }) : Promise.resolve({ data: [] }),
       canViewCash ? admin.from("cash_ledger").select("*").order("movement_date", { ascending: false }) : Promise.resolve({ data: [] }),
       admin.from("employee_attendance").select("*").order("date", { ascending: false }),
-      canViewPayroll ? admin.from("employee_settlements").select("*").order("settlement_date", { ascending: false }) : Promise.resolve({ data: [] })
+      canViewPayroll ? admin.from("employee_settlements").select("*").order("settlement_date", { ascending: false }) : Promise.resolve({ data: [] }),
+      admin.from("horno_cycles").select("*").order("fecha_ingreso", { ascending: false }),
+      admin.from("patio_despachos").select("*").order("fecha", { ascending: false }),
+      admin.from("city_discounts").select("*").order("city")
     ]);
 
     // Ocultar información salarial y PII sensible a roles sin permiso de planilla
@@ -229,7 +235,10 @@ export async function GET() {
         employeeAdvances: advancesRes.data?.length || 0,
         cashLedger: cashRes.data?.length || 0,
         employeeAttendance: attendanceRes.data?.length || 0,
-        employeeSettlements: settlementsRes.data?.length || 0
+        employeeSettlements: settlementsRes.data?.length || 0,
+        hornoCycles: hornoCyclesRes.data?.length || 0,
+        patioDespachos: patioDespachosRes.data?.length || 0,
+        cityDiscounts: cityDiscountsRes.data?.length || 0
       },
       data: {
         employees: sanitizedEmployees,
@@ -245,7 +254,10 @@ export async function GET() {
         employeeAdvances: advancesRes.data || [],
         cashLedger: cashRes.data || [],
         employeeAttendance: attendanceRes.data || [],
-        employeeSettlements: settlementsRes.data || []
+        employeeSettlements: settlementsRes.data || [],
+        hornoCycles: hornoCyclesRes.data || [],
+        patioDespachos: patioDespachosRes.data || [],
+        cityDiscounts: cityDiscountsRes.data || []
       }
     });
   } catch (error: unknown) {
@@ -307,7 +319,13 @@ export async function POST(request: Request) {
         const { error } = await query;
         if (error) {
           console.error(`Error deleting from ${table}:`, error);
-          results.push({ table, action, success: false, error: error.message });
+          let friendlyError = error.message;
+          if (error.code === "23503") {
+            friendlyError = `No se puede eliminar este registro de '${table}' porque está vinculado a otros movimientos o registros (restricción de llave foránea).`;
+          } else if (error.code === "42501") {
+            friendlyError = `Operación denegada por políticas de seguridad RLS en '${table}'.`;
+          }
+          results.push({ table, action, success: false, code: error.code, error: friendlyError });
         } else {
           results.push({ table, action, success: true, id });
         }
@@ -365,8 +383,12 @@ export async function POST(request: Request) {
       }
     }
 
+    const allSuccess = results.every((r) => r.success);
+    const firstError = results.find((r) => !r.success);
     return NextResponse.json({
-      success: results.every((r) => r.success),
+      success: allSuccess,
+      error: firstError?.error,
+      code: (firstError as { code?: string } | undefined)?.code,
       results
     });
   } catch (error: unknown) {

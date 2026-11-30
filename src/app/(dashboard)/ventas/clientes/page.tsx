@@ -11,6 +11,7 @@ import { useForm } from "react-hook-form";
 import { createClient } from "@/lib/supabase/client";
 import { canEditOrDelete } from "@/lib/role-validator";
 import { getCurrentUserSession } from "@/actions/auth";
+import { supabaseSync } from "@/lib/supabase-sync";
 
 interface CustomerInput {
   name: string;
@@ -156,13 +157,12 @@ export default function ClientesPage() {
     }
 
     if (window.confirm(`¿Estás seguro de eliminar al cliente "${cust.name}"? Esta acción no se puede deshacer.`)) {
-      store.deleteCustomer(cust.id);
-      try {
-        const supabase = createClient();
-        await supabase.from("customers").delete().or(`name.eq.${cust.name},id.eq.${cust.id}`);
-      } catch (err) {
-        console.error("Error al sincronizar eliminación con Supabase:", err);
+      const res = await supabaseSync.pushChangeDetailed("customers", "delete", undefined, cust.id);
+      if (!res.success) {
+        window.alert(`No se pudo eliminar al cliente en Supabase:\n\n${res.error || "Error desconocido"}`);
+        return;
       }
+      store.deleteCustomer(cust.id, true);
       loadData();
     }
   };
@@ -238,9 +238,14 @@ export default function ClientesPage() {
     loadData();
   };
 
-  const handleDeleteDiscount = (id: string) => {
+  const handleDeleteDiscount = async (id: string) => {
     if (window.confirm("¿Estás seguro de eliminar este descuento regional?")) {
-      store.deleteCityDiscount(id);
+      const res = await supabaseSync.pushChangeDetailed("city_discounts", "delete", undefined, id);
+      if (!res.success) {
+        window.alert(`No se pudo eliminar el descuento en Supabase:\n\n${res.error || "Error desconocido"}`);
+        return;
+      }
+      store.deleteCityDiscount(id, true);
       loadData();
     }
   };

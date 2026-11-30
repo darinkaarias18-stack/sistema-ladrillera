@@ -186,10 +186,20 @@ export default function ProduccionPage() {
     const horno = batch.horno || "Horno 1";
     const folio = batch.folio_number ? ` (Form: ${batch.folio_number.replace("FOL-", "")})` : "";
 
-    // 1. Eliminar de la memoria local y localStorage
-    store.deleteProductionBatch(batch.id);
+    // 1. Confirmar eliminación en Supabase primero
+    const res = await supabaseSync.pushChangeDetailed("production_batches", "delete", undefined, batch.id);
+    if (!res.success) {
+      window.alert(
+        `No se pudo eliminar el vaciado de producción en Supabase:\n\n${res.error || "Error desconocido"}`
+      );
+      setIsDeleting(false);
+      return;
+    }
 
-    // 2. Registro explícito de auditoría inmutable
+    // 2. Eliminar de la memoria local y localStorage
+    store.deleteProductionBatch(batch.id, true);
+
+    // 3. Registro explícito de auditoría inmutable
     AuditLogger.log({
       action: "DELETE",
       severity: "high",
@@ -210,13 +220,6 @@ export default function ProduccionPage() {
         deleted_at: new Date().toISOString()
       }
     });
-
-    // 3. Forzar sincronización de eliminación a Supabase
-    try {
-      await supabaseSync.pushChange("production_batches", "delete", undefined, batch.id);
-    } catch (err) {
-      console.error("Error al sincronizar eliminación con Supabase:", err);
-    }
 
     // 4. Recargar datos en la UI y cerrar modal
     loadData();

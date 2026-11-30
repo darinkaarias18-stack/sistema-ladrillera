@@ -105,14 +105,17 @@ class MemoryStore {
     cashLedger?: CashLedgerEntry[];
     employeeAttendance?: EmployeeAttendance[];
     employeeSettlements?: EmployeeSettlement[];
+    hornoCycles?: HornoCycle[];
+    patioDespachos?: PatioDespacho[];
+    cityDiscounts?: CityDiscount[];
   }) {
-    if (data.employees && data.employees.length > 0) {
+    if (Array.isArray(data.employees)) {
       this.employees = data.employees;
       if (typeof window !== "undefined") {
         localStorage.setItem("erp_employees", JSON.stringify(this.employees));
       }
     }
-    if (data.brickTypes && data.brickTypes.length > 0) {
+    if (Array.isArray(data.brickTypes)) {
       this.brickTypes = data.brickTypes.map((item) => ({
         ...item,
         image_url: item.image_url || getBrickImageUrl(item),
@@ -121,53 +124,62 @@ class MemoryStore {
         localStorage.setItem("erp_brick_types", JSON.stringify(this.brickTypes));
       }
     }
-    if (data.customers && data.customers.length > 0) {
+    if (Array.isArray(data.customers)) {
       this.customers = data.customers;
       if (typeof window !== "undefined") {
         localStorage.setItem("erp_customers", JSON.stringify(this.customers));
       }
     }
-    if (data.productionBatches && data.productionBatches.length > 0) {
+    if (Array.isArray(data.productionBatches)) {
       this.batches = data.productionBatches;
       if (typeof window !== "undefined") {
         localStorage.setItem("erp_production_batches", JSON.stringify(this.batches));
       }
     }
-    if (data.inventoryStock && data.inventoryStock.length > 0) {
+    if (Array.isArray(data.inventoryStock)) {
       this.stock = data.inventoryStock;
       if (typeof window !== "undefined") {
         localStorage.setItem("erp_inventory_stock", JSON.stringify(this.stock));
       }
     }
-    if (data.inventoryMovements && data.inventoryMovements.length > 0) {
+    if (Array.isArray(data.inventoryMovements)) {
       this.movements = data.inventoryMovements;
     }
-    if (data.orders && data.orders.length > 0) {
+    if (Array.isArray(data.orders)) {
       this.orders = data.orders;
     }
-    if (data.sales && data.sales.length > 0) {
+    if (Array.isArray(data.sales)) {
       this.sales = data.sales;
     }
-    if (data.payrollPeriods && data.payrollPeriods.length > 0) {
+    if (Array.isArray(data.payrollPeriods)) {
       this.payrollPeriods = data.payrollPeriods;
     }
-    if (data.payrollDetails && data.payrollDetails.length > 0) {
+    if (Array.isArray(data.payrollDetails)) {
       this.payrollDetails = data.payrollDetails;
       if (typeof window !== "undefined") {
         localStorage.setItem("erp_payroll_details", JSON.stringify(this.payrollDetails));
       }
     }
-    if (data.employeeAdvances && data.employeeAdvances.length > 0) {
+    if (Array.isArray(data.employeeAdvances)) {
       this.advances = data.employeeAdvances;
     }
-    if (data.cashLedger && data.cashLedger.length > 0) {
+    if (Array.isArray(data.cashLedger)) {
       this.cashLedger = data.cashLedger;
     }
-    if (data.employeeAttendance && data.employeeAttendance.length > 0) {
+    if (Array.isArray(data.employeeAttendance)) {
       this.attendances = data.employeeAttendance;
     }
-    if (data.employeeSettlements && data.employeeSettlements.length > 0) {
+    if (Array.isArray(data.employeeSettlements)) {
       this.settlements = data.employeeSettlements;
+    }
+    if (Array.isArray(data.hornoCycles)) {
+      this.hornoCycles = data.hornoCycles;
+    }
+    if (Array.isArray(data.patioDespachos)) {
+      this.patioDespachos = data.patioDespachos;
+    }
+    if (Array.isArray(data.cityDiscounts)) {
+      this.cityDiscounts = data.cityDiscounts;
     }
   }
 
@@ -177,23 +189,12 @@ class MemoryStore {
         const saved = localStorage.getItem("erp_employees");
         if (saved) {
           const parsed = JSON.parse(saved);
-          if (Array.isArray(parsed) && parsed.length > 0) {
-            const legacyIds = new Set(["emp-1", "emp-2", "emp-3", "emp-4", "emp-5"]);
-            const cleaned = parsed.filter((e: Employee) => !legacyIds.has(e.id));
-            const existingIds = new Set(cleaned.map((e: Employee) => e.id));
-            const merged = [...cleaned];
-            for (const emp of INITIAL_EMPLOYEES) {
-              if (!legacyIds.has(emp.id) && !existingIds.has(emp.id)) {
-                merged.push(emp);
-              }
-            }
-            this.employees = merged;
-            localStorage.setItem("erp_employees", JSON.stringify(merged));
+          if (Array.isArray(parsed)) {
+            this.employees = parsed;
             return;
           }
         }
-        this.employees = INITIAL_EMPLOYEES.filter(e => !["emp-1", "emp-2", "emp-3", "emp-4", "emp-5"].includes(e.id));
-        localStorage.setItem("erp_employees", JSON.stringify(this.employees));
+        this.employees = [];
       } catch (e) {
         console.error("Error reading erp_employees from localStorage", e);
       }
@@ -217,23 +218,12 @@ class MemoryStore {
         const saved = localStorage.getItem("erp_payroll_details");
         if (saved) {
           const parsed = JSON.parse(saved);
-          if (Array.isArray(parsed) && parsed.length > 0) {
-            const legacyIds = new Set(["emp-1", "emp-2", "emp-3", "emp-4", "emp-5"]);
-            const cleaned = parsed.filter((pd: PayrollDetail) => !(pd.period_id === "period-oficial" && legacyIds.has(pd.employee_id)));
-            const existingIds = new Set(cleaned.map((pd: PayrollDetail) => pd.id));
-            const merged = [...cleaned];
-            for (const pd of INITIAL_PAYROLL_DETAILS) {
-              if (!existingIds.has(pd.id)) {
-                merged.push(pd);
-              }
-            }
-            this.payrollDetails = merged;
-            localStorage.setItem("erp_payroll_details", JSON.stringify(merged));
+          if (Array.isArray(parsed)) {
+            this.payrollDetails = parsed;
             return;
           }
         }
-        this.payrollDetails = [...INITIAL_PAYROLL_DETAILS];
-        localStorage.setItem("erp_payroll_details", JSON.stringify(this.payrollDetails));
+        this.payrollDetails = [];
       } catch (e) {
         console.error("Error reading erp_payroll_details from localStorage", e);
       }
@@ -257,13 +247,12 @@ class MemoryStore {
         const saved = localStorage.getItem("erp_customers");
         if (saved) {
           const parsed = JSON.parse(saved);
-          if (Array.isArray(parsed) && parsed.length > 0) {
+          if (Array.isArray(parsed)) {
             this.customers = parsed;
             return;
           }
         }
-        this.customers = [...INITIAL_CUSTOMERS];
-        localStorage.setItem("erp_customers", JSON.stringify(this.customers));
+        this.customers = [];
       } catch (e) {
         console.error("Error reading erp_customers from localStorage", e);
       }
@@ -287,13 +276,12 @@ class MemoryStore {
         const saved = localStorage.getItem("erp_production_batches");
         if (saved) {
           const parsed = JSON.parse(saved);
-          if (Array.isArray(parsed) && parsed.length > 0) {
+          if (Array.isArray(parsed)) {
             this.batches = parsed;
             return;
           }
         }
-        this.batches = [...INITIAL_PRODUCTION_BATCHES];
-        localStorage.setItem("erp_production_batches", JSON.stringify(this.batches));
+        this.batches = [];
       } catch (e) {
         console.error("Error reading erp_production_batches from localStorage", e);
       }
@@ -317,26 +305,15 @@ class MemoryStore {
         const saved = localStorage.getItem("erp_brick_types");
         if (saved) {
           const parsed = JSON.parse(saved);
-          if (Array.isArray(parsed) && parsed.length > 0) {
-            this.brickTypes = parsed.map((item: BrickType) => {
-              const init = INITIAL_BRICK_TYPES.find(
-                (ib) => ib.id === item.id || ib.name.toLowerCase().trim() === item.name?.toLowerCase().trim()
-              );
-              return {
-                ...init,
-                ...item,
-                image_url: item.image_url || getBrickImageUrl(item) || init?.image_url,
-              };
-            });
-            localStorage.setItem("erp_brick_types", JSON.stringify(this.brickTypes));
+          if (Array.isArray(parsed)) {
+            this.brickTypes = parsed.map((item: BrickType) => ({
+              ...item,
+              image_url: item.image_url || getBrickImageUrl(item),
+            }));
             return;
           }
         }
-        this.brickTypes = INITIAL_BRICK_TYPES.map((item) => ({
-          ...item,
-          image_url: item.image_url || getBrickImageUrl(item),
-        }));
-        localStorage.setItem("erp_brick_types", JSON.stringify(this.brickTypes));
+        this.brickTypes = [];
       } catch (e) {
         console.error("Error reading erp_brick_types from localStorage", e);
       }
@@ -505,7 +482,7 @@ class MemoryStore {
     return this.employees[idx];
   }
 
-  deleteEmployee(id: string): boolean {
+  deleteEmployee(id: string, skipSync = false): boolean {
     const idx = this.employees.findIndex((e) => e.id === id);
     if (idx === -1) return false;
     const deletedName = this.employees[idx].full_name;
@@ -515,7 +492,9 @@ class MemoryStore {
     this.savePayrollDetailsToStorage();
 
     // Sincronización automática inmediata a Supabase
-    supabaseSync.pushChange("employees", "delete", undefined, id);
+    if (!skipSync) {
+      supabaseSync.pushChange("employees", "delete", undefined, id);
+    }
 
     AuditLogger.log({
       action: "DELETE",
@@ -866,7 +845,7 @@ class MemoryStore {
     return batch;
   }
 
-  deleteProductionBatch(id: string): boolean {
+  deleteProductionBatch(id: string, skipSync = false): boolean {
     const idx = this.batches.findIndex((b) => b.id === id);
     if (idx === -1) return false;
     const b = this.batches[idx];
@@ -875,7 +854,9 @@ class MemoryStore {
     this.saveBatchesToStorage();
 
     // Sincronización automática a Supabase
-    supabaseSync.pushChange("production_batches", "delete", undefined, id);
+    if (!skipSync) {
+      supabaseSync.pushChange("production_batches", "delete", undefined, id);
+    }
 
     AuditLogger.log({
       action: "DELETE",
@@ -1048,7 +1029,7 @@ class MemoryStore {
     return this.customers[idx];
   }
 
-  deleteCustomer(id: string): boolean {
+  deleteCustomer(id: string, skipSync = false): boolean {
     const idx = this.customers.findIndex((c) => c.id === id);
     if (idx === -1) return false;
     const cName = this.customers[idx].name;
@@ -1056,7 +1037,9 @@ class MemoryStore {
     this.saveCustomersToStorage();
 
     // Sincronización automática a Supabase
-    supabaseSync.pushChange("customers", "delete", undefined, id);
+    if (!skipSync) {
+      supabaseSync.pushChange("customers", "delete", undefined, id);
+    }
 
     AuditLogger.log({
       action: "DELETE",
@@ -1120,8 +1103,11 @@ class MemoryStore {
     return result;
   }
 
-  deleteCityDiscount(id: string): void {
+  deleteCityDiscount(id: string, skipSync = false): void {
     this.cityDiscounts = this.cityDiscounts.filter((cd) => cd.id !== id);
+    if (!skipSync) {
+      supabaseSync.pushChange("city_discounts", "delete", undefined, id);
+    }
     AuditLogger.log({
       action: "DELETE",
       severity: "medium",
@@ -2060,11 +2046,15 @@ class MemoryStore {
     return detail;
   }
 
-  removeEmployeeFromPayroll(detailId: string) {
+  removeEmployeeFromPayroll(detailId: string, skipSync = false) {
     const pd = this.payrollDetails.find((p) => p.id === detailId);
     const emp = pd ? this.employees.find((e) => e.id === pd.employee_id) : null;
     this.payrollDetails = this.payrollDetails.filter((p) => p.id !== detailId);
     this.savePayrollDetailsToStorage();
+
+    if (!skipSync) {
+      supabaseSync.pushChange("payroll_details", "delete", undefined, detailId);
+    }
 
     AuditLogger.log({
       action: "DELETE",
@@ -2209,12 +2199,14 @@ class MemoryStore {
     return newEntry;
   }
 
-  voidCashLedgerEntry(entryId: string): boolean {
+  voidCashLedgerEntry(entryId: string, skipSync = false): boolean {
     const idx = this.cashLedger.findIndex((e) => e.id === entryId);
     if (idx === -1) return false;
     const [removed] = this.cashLedger.splice(idx, 1);
 
-    supabaseSync.pushChange("cash_ledger", "delete", undefined, entryId);
+    if (!skipSync) {
+      supabaseSync.pushChange("cash_ledger", "delete", undefined, entryId);
+    }
     if (typeof window !== "undefined") {
       window.dispatchEvent(new CustomEvent("erp_cash_updated"));
     }

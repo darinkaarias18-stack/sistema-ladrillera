@@ -210,16 +210,16 @@ class SupabaseSyncEngine {
   }
 
   /**
-   * Envía una mutación inmediatamente a Supabase (PUSH).
-   * Si falla por conectividad, la encola automáticamente.
+   * Envía una mutación inmediatamente a Supabase (PUSH) devolviendo el detalle del error si falla.
+   * Solo encola para reintento si es un error de red/conectividad o 5xx.
    */
-  public async pushChange(
+  public async pushChangeDetailed(
     table: string,
     action: "insert" | "update" | "delete" | "upsert",
     data?: unknown,
     recordId?: string,
     match?: Record<string, unknown>
-  ): Promise<boolean> {
+  ): Promise<{ success: boolean; error?: string; code?: string }> {
     try {
       const res = await fetch("/api/sync", {
         method: "POST",
@@ -227,19 +227,40 @@ class SupabaseSyncEngine {
         body: JSON.stringify({ table, action, data, id: recordId, match })
       });
 
+      const json = await res.json().catch(() => null);
+
       if (!res.ok) {
-        throw new Error(`HTTP ${res.status}`);
+        const msg = json?.error || `HTTP ${res.status}`;
+        if (res.status >= 500) {
+          this.queueOperation({ table, action, data, recordId, match });
+        }
+        this.status = "error";
+        this.lastError = msg;
+        this.notify();
+        return { success: false, error: msg, code: json?.code };
       }
 
-      const json = await res.json();
-      if (json.success) {
+      if (json?.success) {
         this.lastSyncTime = new Date();
         this.status = "synced";
+        this.lastError = null;
         this.notify();
-        return true;
-      } else {
-        throw new Error(json.error || "Operación no completada en Supabase");
+        return { success: true };
       }
+
+      const errMsg =
+        json?.error ||
+        json?.results?.find((r: { success: boolean; error?: string }) => !r.success)?.error ||
+        "Operación no completada en Supabase";
+      const errCode =
+        json?.code ||
+        json?.results?.find((r: { success: boolean; code?: string }) => !r.success)?.code;
+
+      // No reencolar errores de integridad/permisos/FK/RLS
+      this.status = "error";
+      this.lastError = errMsg;
+      this.notify();
+      return { success: false, error: errMsg, code: errCode };
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Error de red";
       console.warn(`[Sync] PUSH a ${table} falló, encolando para reintento:`, msg);
@@ -247,8 +268,19 @@ class SupabaseSyncEngine {
       this.status = "error";
       this.lastError = `Pendiente de sincronizar: ${table}`;
       this.notify();
-      return false;
+      return { success: false, error: msg };
     }
+  }
+
+  public async pushChange(
+    table: string,
+    action: "insert" | "update" | "delete" | "upsert",
+    data?: unknown,
+    recordId?: string,
+    match?: Record<string, unknown>
+  ): Promise<boolean> {
+    const res = await this.pushChangeDetailed(table, action, data, recordId, match);
+    return res.success;
   }
 
   private initListeners() {

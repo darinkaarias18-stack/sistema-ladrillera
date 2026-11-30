@@ -2,6 +2,7 @@
 
 import { Header } from "@/components/layout/header";
 import { store } from "@/lib/store";
+import { supabaseSync } from "@/lib/supabase-sync";
 import { CashLedgerEntry, CashCategory, CashAccountType } from "@/types/database.types";
 import { useEffect, useState, useMemo } from "react";
 import {
@@ -251,12 +252,17 @@ export default function CajaPage() {
     loadData();
   };
 
-  const handleVoidEntry = (entry: CashLedgerEntry) => {
+  const handleVoidEntry = async (entry: CashLedgerEntry) => {
     const confirmed = window.confirm(
       `¿Anular el movimiento "${entry.description}" por Bs. ${Math.abs(entry.amount).toLocaleString("es-BO", { minimumFractionDigits: 2 })}?\n\nEsta acción actualizará el saldo y quedará registrada en el log de auditoría.`
     );
     if (!confirmed) return;
-    store.voidCashLedgerEntry(entry.id);
+    const res = await supabaseSync.pushChangeDetailed("cash_ledger", "delete", undefined, entry.id);
+    if (!res.success) {
+      window.alert(`No se pudo anular el movimiento en Supabase:\n\n${res.error || "Error desconocido"}`);
+      return;
+    }
+    store.voidCashLedgerEntry(entry.id, true);
     if (detailEntry?.id === entry.id) setDetailEntry(null);
     loadData();
   };
