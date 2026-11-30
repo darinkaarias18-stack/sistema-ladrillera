@@ -837,8 +837,8 @@ export default function ProduccionPage() {
               </button>
             </div>
 
-            <form onSubmit={handleSubmitBatch(onSubmitBatch)} className="p-6 space-y-6 text-xs overflow-y-auto flex-1">
-              <div className="bg-amber-50 p-2.5 rounded-lg border border-amber-200 text-[11px] text-amber-900 flex items-center space-x-2">
+            <form onSubmit={handleSubmitBatch(onSubmitBatch)} className="p-5 sm:p-6 space-y-5 text-xs overflow-y-auto flex-1 max-w-6xl mx-auto w-full">
+              <div className="bg-amber-50 p-3 rounded-xl border border-amber-200 text-xs text-amber-900 flex items-center space-x-2.5">
                 <FileText className="w-4 h-4 text-amber-600 shrink-0" />
                 <span>
                   📋 <strong>Planilla de Control Diario:</strong> Este formulario contiene exactamente las mismas secciones y campos que la <strong>Hoja de Control Físico de Planta</strong>.
@@ -846,25 +846,25 @@ export default function ProduccionPage() {
               </div>
 
               {/* Cabecera / Encabezado de la Jornada */}
-              <div className="border border-slate-300 rounded-xl p-4 bg-slate-50/80 space-y-3">
-                <div className="flex items-center justify-between pb-2 border-b border-slate-200">
+              <div className="border border-slate-200 rounded-xl p-4 sm:p-5 bg-slate-50/80 space-y-4 shadow-2xs">
+                <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-slate-200">
                   <div className="flex items-center space-x-2">
                     <Flame className="w-4 h-4 text-orange-600" />
                     <span className="font-bold text-slate-800 text-xs uppercase tracking-wide">Datos de Vaciado & Control de Turno</span>
                   </div>
                   <div className="flex items-center space-x-2">
                     <span className="text-[10px] uppercase font-bold text-slate-500">N° Folio / Control:</span>
-                    <span className="font-mono font-black text-sm bg-white px-2.5 py-0.5 rounded border border-slate-300 text-slate-800">
+                    <span className="font-mono font-black text-sm bg-white px-2.5 py-0.5 rounded-md border border-slate-300 text-slate-800">
                       {store.getNextFolioNumber()}
                     </span>
                   </div>
                 </div>
 
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                   <div>
-                    <div className="flex items-center justify-between mb-1">
+                    <div className="flex items-center justify-between gap-2 mb-1">
                       <label className="block font-semibold text-slate-700">Fecha de Vaciado *</label>
-                      <span className="text-[10px] font-bold bg-slate-200 text-slate-700 px-1.5 py-0.5 rounded">🔒 Inalterable</span>
+                      <span className="text-[10px] font-bold bg-slate-200 text-slate-700 px-1.5 py-0.5 rounded shrink-0">🔒 Inalterable</span>
                     </div>
                     <input
                       {...registerBatch("productionDate")}
@@ -894,7 +894,7 @@ export default function ProduccionPage() {
                         firstInputRef.current = e as HTMLElement | null;
                       }}
                       tabIndex={2}
-                      className="w-full px-3 py-2 border border-orange-300 rounded-lg text-sm font-bold bg-orange-50/50 text-orange-950 focus:ring-2 focus:ring-orange-500 focus:border-orange-500"
+                      className="w-full px-3 py-2 border border-orange-300 rounded-lg text-sm font-bold bg-orange-50/50 text-orange-950 focus:ring-2 focus:ring-orange-500 focus:border-orange-500 cursor-pointer"
                     >
                       <option value="Horno 1">🔥 Horno 1</option>
                       <option value="Horno 2">🔥 Horno 2</option>
@@ -906,27 +906,26 @@ export default function ProduccionPage() {
                     <select
                       {...registerBatch("shift")}
                       tabIndex={3}
-                      className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-orange-500 focus:border-orange-500"
+                      className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-orange-500 focus:border-orange-500 cursor-pointer"
                     >
                       <option value="mañana">Mañana</option>
                       <option value="tarde">Tarde</option>
                       <option value="extra">Extra</option>
                     </select>
                   </div>
-                </div>
 
-                <div className="grid grid-cols-2 gap-3 pt-1">
                   <div>
                     <label className="block font-semibold text-slate-700 mb-1">Estado de Etapa</label>
                     <select
                       {...registerBatch("status")}
                       tabIndex={4}
-                      className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-orange-500 focus:border-orange-500"
+                      className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-orange-500 focus:border-orange-500 cursor-pointer"
                     >
                       <option value="terminado">Terminado (Vaciado Completado)</option>
                       <option value="en_proceso">En proceso (Moldeo en curso)</option>
                     </select>
                   </div>
+
                   <div>
                     <label className="block font-semibold text-slate-700 mb-1">N° Folio Asignado</label>
                     <input
@@ -987,10 +986,10 @@ export default function ProduccionPage() {
                   <span className="text-[10px] font-bold text-orange-800 bg-orange-100 px-2 py-0.5 rounded-full">Consumo de Materia Prima</span>
                 </div>
 
-                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3 text-xs bg-white p-3 rounded-lg border border-slate-200">
-                  <div>
-                    <label className="block font-semibold text-slate-700 mb-1">• Arcilla / Tierra</label>
-                    <div className="flex items-center space-x-1">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 text-xs bg-white p-3.5 rounded-xl border border-slate-200">
+                  <div className="min-w-0">
+                    <label className="block font-semibold text-slate-700 mb-1.5 truncate">• Arcilla / Tierra</label>
+                    <div className="flex items-stretch rounded-lg border border-slate-300 overflow-hidden focus-within:ring-2 focus-within:ring-orange-500 bg-white">
                       <input
                         type="number"
                         step="0.5"
@@ -998,15 +997,15 @@ export default function ProduccionPage() {
                         tabIndex={7}
                         value={insumos.arcillaM3}
                         onChange={(e) => setInsumos((prev) => ({ ...prev, arcillaM3: Number(e.target.value) }))}
-                        className="w-full px-2 py-1.5 border border-slate-300 rounded-lg text-xs font-mono font-bold bg-white text-right"
+                        className="w-full min-w-0 px-2.5 py-2 text-sm font-mono font-bold bg-white text-right outline-none"
                       />
-                      <span className="text-[10px] text-slate-600 font-bold">m³</span>
+                      <span className="px-2.5 py-2 bg-slate-100 border-l border-slate-200 text-[11px] text-slate-600 font-bold flex items-center shrink-0">m³</span>
                     </div>
                   </div>
 
-                  <div>
-                    <label className="block font-semibold text-slate-700 mb-1">• Agua</label>
-                    <div className="flex items-center space-x-1">
+                  <div className="min-w-0">
+                    <label className="block font-semibold text-slate-700 mb-1.5 truncate">• Agua</label>
+                    <div className="flex items-stretch rounded-lg border border-slate-300 overflow-hidden focus-within:ring-2 focus-within:ring-orange-500 bg-white">
                       <input
                         type="number"
                         step="10"
@@ -1014,15 +1013,15 @@ export default function ProduccionPage() {
                         tabIndex={8}
                         value={insumos.aguaLitros}
                         onChange={(e) => setInsumos((prev) => ({ ...prev, aguaLitros: Number(e.target.value) }))}
-                        className="w-full px-2 py-1.5 border border-slate-300 rounded-lg text-xs font-mono font-bold bg-white text-right"
+                        className="w-full min-w-0 px-2.5 py-2 text-sm font-mono font-bold bg-white text-right outline-none"
                       />
-                      <span className="text-[10px] text-slate-600 font-bold">Litros</span>
+                      <span className="px-2.5 py-2 bg-slate-100 border-l border-slate-200 text-[11px] text-slate-600 font-bold flex items-center shrink-0">Litros</span>
                     </div>
                   </div>
 
-                  <div>
-                    <label className="block font-semibold text-slate-700 mb-1">• Leña / Combustible</label>
-                    <div className="flex items-center space-x-1">
+                  <div className="min-w-0">
+                    <label className="block font-semibold text-slate-700 mb-1.5 truncate">• Leña / Combustible</label>
+                    <div className="flex items-stretch rounded-lg border border-slate-300 overflow-hidden focus-within:ring-2 focus-within:ring-orange-500 bg-white">
                       <input
                         type="number"
                         step="5"
@@ -1030,15 +1029,15 @@ export default function ProduccionPage() {
                         tabIndex={9}
                         value={insumos.combustibleKg}
                         onChange={(e) => setInsumos((prev) => ({ ...prev, combustibleKg: Number(e.target.value) }))}
-                        className="w-full px-2 py-1.5 border border-slate-300 rounded-lg text-xs font-mono font-bold bg-white text-right"
+                        className="w-full min-w-0 px-2.5 py-2 text-sm font-mono font-bold bg-white text-right outline-none"
                       />
-                      <span className="text-[10px] text-slate-600 font-bold">kg</span>
+                      <span className="px-2.5 py-2 bg-slate-100 border-l border-slate-200 text-[11px] text-slate-600 font-bold flex items-center shrink-0">kg</span>
                     </div>
                   </div>
 
-                  <div>
-                    <label className="block font-semibold text-slate-700 mb-1">• Aserrín / Bagazo</label>
-                    <div className="flex items-center space-x-1">
+                  <div className="min-w-0">
+                    <label className="block font-semibold text-slate-700 mb-1.5 truncate">• Aserrín / Bagazo</label>
+                    <div className="flex items-stretch rounded-lg border border-slate-300 overflow-hidden focus-within:ring-2 focus-within:ring-orange-500 bg-white">
                       <input
                         type="number"
                         step="5"
@@ -1046,15 +1045,15 @@ export default function ProduccionPage() {
                         tabIndex={10}
                         value={insumos.aserrinKg}
                         onChange={(e) => setInsumos((prev) => ({ ...prev, aserrinKg: Number(e.target.value) }))}
-                        className="w-full px-2 py-1.5 border border-slate-300 rounded-lg text-xs font-mono font-bold bg-white text-right"
+                        className="w-full min-w-0 px-2.5 py-2 text-sm font-mono font-bold bg-white text-right outline-none"
                       />
-                      <span className="text-[10px] text-slate-600 font-bold">kg</span>
+                      <span className="px-2.5 py-2 bg-slate-100 border-l border-slate-200 text-[11px] text-slate-600 font-bold flex items-center shrink-0">kg</span>
                     </div>
                   </div>
 
-                  <div>
-                    <label className="block font-semibold text-slate-700 mb-1">• Aditivos / Otros</label>
-                    <div className="flex items-center space-x-1">
+                  <div className="min-w-0">
+                    <label className="block font-semibold text-slate-700 mb-1.5 truncate">• Aditivos / Otros</label>
+                    <div className="flex items-stretch rounded-lg border border-slate-300 overflow-hidden focus-within:ring-2 focus-within:ring-orange-500 bg-white">
                       <input
                         type="number"
                         step="1"
@@ -1062,9 +1061,9 @@ export default function ProduccionPage() {
                         tabIndex={11}
                         value={insumos.aditivosKg}
                         onChange={(e) => setInsumos((prev) => ({ ...prev, aditivosKg: Number(e.target.value) }))}
-                        className="w-full px-2 py-1.5 border border-slate-300 rounded-lg text-xs font-mono font-bold bg-white text-right"
+                        className="w-full min-w-0 px-2.5 py-2 text-sm font-mono font-bold bg-white text-right outline-none"
                       />
-                      <span className="text-[10px] text-slate-600 font-bold">kg</span>
+                      <span className="px-2.5 py-2 bg-slate-100 border-l border-slate-200 text-[11px] text-slate-600 font-bold flex items-center shrink-0">kg</span>
                     </div>
                   </div>
                 </div>
@@ -1080,9 +1079,9 @@ export default function ProduccionPage() {
                   <span className="text-[11px] text-slate-600 font-semibold">Total Tipos: {brickTypes.length}</span>
                 </div>
 
-                <div className="divide-y divide-slate-200 bg-white max-h-56 overflow-y-auto">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 p-3.5 bg-slate-50/50">
                   {brickTypes.map((bt, index) => (
-                    <div key={bt.id} className="p-2.5 flex items-center justify-between hover:bg-slate-50 gap-4">
+                    <div key={bt.id} className="p-3 bg-white rounded-xl border border-slate-200 flex items-center justify-between hover:border-orange-300 transition gap-3 shadow-2xs">
                       <div className="flex-1 min-w-0">
                         <span className="font-bold text-slate-900 text-xs block truncate">{bt.name}</span>
                         <span className="text-[11px] text-slate-500 truncate block">
@@ -1090,7 +1089,7 @@ export default function ProduccionPage() {
                         </span>
                       </div>
 
-                      <div className="w-48 flex items-center space-x-2 shrink-0">
+                      <div className="w-36 flex items-stretch rounded-lg border border-slate-300 overflow-hidden focus-within:ring-2 focus-within:ring-orange-500 bg-white shrink-0">
                         <input
                           type="number"
                           step="1"
@@ -1099,9 +1098,9 @@ export default function ProduccionPage() {
                           value={brickQuantities[bt.id] === 0 ? "" : brickQuantities[bt.id]}
                           onChange={(e) => handleQuantityChange(bt.id, e.target.value)}
                           placeholder="0"
-                          className="w-full px-3 py-1.5 border border-slate-300 rounded-lg text-sm font-mono font-bold text-right text-slate-900 focus:ring-2 focus:ring-orange-500 focus:border-orange-500"
+                          className="w-full min-w-0 px-2.5 py-1.5 text-sm font-mono font-bold text-right text-slate-900 outline-none"
                         />
-                        <span className="text-[11px] font-semibold text-slate-500">unid.</span>
+                        <span className="px-2 py-1.5 bg-slate-100 border-l border-slate-200 text-[11px] font-semibold text-slate-600 flex items-center shrink-0">unid.</span>
                       </div>
                     </div>
                   ))}
