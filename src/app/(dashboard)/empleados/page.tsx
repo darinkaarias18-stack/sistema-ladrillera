@@ -7,7 +7,7 @@ import { store } from "@/lib/store";
 import { Employee, ContractType, PayFrequency } from "@/types/database.types";
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Plus, UserCheck, DollarSign, Calendar, FileText, CheckCircle2, X, Trash2, Pencil, Calculator } from "lucide-react";
+import { Plus, UserCheck, DollarSign, Calendar, FileText, CheckCircle2, X, Trash2, Pencil, Calculator, ArrowLeft } from "lucide-react";
 import { createEmployeeAction, deleteEmployeeAction } from "@/actions/employees";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -199,6 +199,8 @@ export default function EmpleadosPage() {
       <Header title="Gestión de Empleados & Operarios" />
 
       <div className="p-6 space-y-6">
+        {!isModalOpen ? (
+          <>
         {/* Banner informativo de modalidades */}
         <div className="bg-gradient-to-r from-orange-900 to-slate-900 text-white rounded-xl p-5 shadow-sm flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
           <div>
@@ -336,190 +338,222 @@ export default function EmpleadosPage() {
             onPageChange={setPage}
           />
         </div>
-      </div>
-
-      {/* Modal para Crear Empleado */}
-      {isModalOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-xl shadow-2xl border border-slate-200 w-full max-w-lg overflow-hidden animate-in fade-in zoom-in duration-200">
-            <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
-              <h3 className="font-bold text-slate-800">Registrar Nuevo Empleado</h3>
-              <button onClick={() => setIsModalOpen(false)} className="text-slate-400 hover:text-slate-600">
-                <X className="w-5 h-5" />
+          </>
+        ) : (
+          /* Vista Completa para Registrar Nuevo Empleado (respetando el menú lateral) */
+          <div className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden animate-in fade-in duration-200">
+            <div className="px-6 py-5 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-slate-900 text-white">
+              <div>
+                <h3 className="font-bold text-xl text-white">Registrar Nuevo Empleado</h3>
+                <p className="text-xs sm:text-sm text-slate-300 mt-0.5">
+                  Completa los datos personales, modalidad de contrato y esquema salarial del trabajador.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsModalOpen(false)}
+                className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-sm font-medium border border-slate-700 transition cursor-pointer self-start sm:self-auto"
+              >
+                <ArrowLeft className="w-4 h-4" />
+                Volver a Lista
               </button>
             </div>
 
-            <form onSubmit={handleSubmit(onSubmit)} className="p-6 space-y-4">
-              <div className="grid grid-cols-2 gap-4">
-                <div className="col-span-2">
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">Nombre Completo *</label>
-                  <input
-                    {...register("fullName")}
-                    type="text"
-                    placeholder="Ej. Angel M. Torres"
-                    className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:ring-2 focus:ring-orange-500"
-                  />
-                  {errors.fullName && <p className="text-red-500 text-xs mt-1">{errors.fullName.message}</p>}
-                </div>
+            <form onSubmit={handleSubmit(onSubmit)}>
+              <div className="p-6 space-y-6">
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+                  {/* Columna Izquierda: Datos Personales y Contrato */}
+                  <div className="lg:col-span-7 bg-slate-50/70 p-5 rounded-xl border border-slate-200 space-y-4">
+                    <h4 className="text-xs font-bold text-slate-800 uppercase tracking-wider pb-2 border-b border-slate-200">
+                      Datos Personales y Contrato
+                    </h4>
 
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">CI *</label>
-                  <input
-                    {...register("documentId")}
-                    type="text"
-                    placeholder="CI-4589211"
-                    className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:ring-2 focus:ring-orange-500"
-                  />
-                  {errors.documentId && <p className="text-red-500 text-xs mt-1">{errors.documentId.message}</p>}
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">Cargo u Ocupación *</label>
-                  <input
-                    {...register("position")}
-                    type="text"
-                    placeholder="Ej: Maestro Moldeador"
-                    className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:ring-2 focus:ring-orange-500"
-                  />
-                  {errors.position && <p className="text-red-500 text-xs mt-1">{errors.position.message}</p>}
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">Tipo de Contrato</label>
-                  <select
-                    {...register("contractType")}
-                    className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:ring-2 focus:ring-orange-500"
-                  >
-                    <option value="destajo">Destajo</option>
-                    <option value="fijo">Fijo</option>
-                    <option value="temporal">Temporal</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">Frecuencia de Pago</label>
-                  <select
-                    {...register("payFrequency")}
-                    className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:ring-2 focus:ring-orange-500"
-                  >
-                    <option value="semanal">Semanal</option>
-                    <option value="mensual">Mensual</option>
-                    <option value="quincenal">Quincenal</option>
-                  </select>
-                </div>
-
-                {contractTypeWatch === "destajo" ? (
-                  <div className="col-span-2 bg-amber-50/70 p-3.5 rounded-xl border border-amber-200 space-y-3">
-                    <div className="grid grid-cols-2 gap-3">
-                      <div>
-                        <label className="block text-xs font-bold text-slate-800 mb-1">
-                          Sueldo (Bs.) *
-                        </label>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <div className="sm:col-span-2">
+                        <label className="block text-xs font-semibold text-slate-700 mb-1">Nombre Completo *</label>
                         <input
-                          {...register("baseSalary", {
-                            setValueAs: (v) => (v === "" || isNaN(v) ? 0 : Number(v)),
-                          })}
-                          type="number"
-                          step="0.01"
-                          placeholder="0.00"
-                          className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white font-semibold focus:ring-2 focus:ring-orange-500"
+                          {...register("fullName")}
+                          type="text"
+                          placeholder="Ej. Angel M. Torres"
+                          className="w-full px-3.5 py-2.5 border border-slate-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-orange-500"
                         />
-                        <span className="text-[10px] text-slate-500 block mt-0.5">Sueldo base fijo (opcional 0)</span>
-                        {errors.baseSalary && <p className="text-red-500 text-xs mt-1">{errors.baseSalary.message}</p>}
+                        {errors.fullName && <p className="text-red-500 text-xs mt-1">{errors.fullName.message}</p>}
                       </div>
 
                       <div>
-                        <label className="block text-xs font-bold text-amber-900 mb-1">
-                          Tarifa por Millar (Bs.) *
-                        </label>
+                        <label className="block text-xs font-semibold text-slate-700 mb-1">CI *</label>
                         <input
-                          {...register("ratePerThousand", {
-                            setValueAs: (v) => (v === "" || isNaN(v) ? 0 : Number(v)),
-                          })}
-                          type="number"
-                          step="0.01"
-                          placeholder="150"
-                          className="w-full px-3 py-2 border border-amber-300 rounded-lg text-sm bg-white font-bold text-amber-900 focus:ring-2 focus:ring-amber-500"
+                          {...register("documentId")}
+                          type="text"
+                          placeholder="CI-4589211"
+                          className="w-full px-3.5 py-2.5 border border-slate-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-orange-500"
                         />
-                        <span className="text-[10px] text-amber-700 block mt-0.5">Pago por cada 1,000 ladrillos</span>
-                        {errors.ratePerThousand && <p className="text-red-500 text-xs mt-1">{errors.ratePerThousand.message}</p>}
+                        {errors.documentId && <p className="text-red-500 text-xs mt-1">{errors.documentId.message}</p>}
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-700 mb-1">Cargo u Ocupación *</label>
+                        <input
+                          {...register("position")}
+                          type="text"
+                          placeholder="Ej: Maestro Moldeador"
+                          className="w-full px-3.5 py-2.5 border border-slate-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-orange-500"
+                        />
+                        {errors.position && <p className="text-red-500 text-xs mt-1">{errors.position.message}</p>}
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-700 mb-1">Tipo de Contrato</label>
+                        <select
+                          {...register("contractType")}
+                          className="w-full px-3.5 py-2.5 border border-slate-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-orange-500 cursor-pointer"
+                        >
+                          <option value="destajo">Destajo</option>
+                          <option value="fijo">Fijo</option>
+                          <option value="temporal">Temporal</option>
+                        </select>
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-700 mb-1">Frecuencia de Pago</label>
+                        <select
+                          {...register("payFrequency")}
+                          className="w-full px-3.5 py-2.5 border border-slate-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-orange-500 cursor-pointer"
+                        >
+                          <option value="semanal">Semanal</option>
+                          <option value="mensual">Mensual</option>
+                          <option value="quincenal">Quincenal</option>
+                        </select>
                       </div>
                     </div>
-                    <p className="text-[11px] text-amber-800 bg-amber-100/60 p-2 rounded-lg border border-amber-200">
-                      ℹ️ El contrato al destajo computa el sueldo base más el total producido por millar en planta.
-                    </p>
                   </div>
-                ) : (
-                  <div className="col-span-2 bg-slate-50 p-3.5 rounded-xl border border-slate-200 grid grid-cols-3 gap-3">
-                    <div>
-                      <label className="block text-xs font-bold text-slate-800 mb-1">
-                        Sueldo (Bs.) *
-                      </label>
-                      <input
-                        {...register("baseSalary", {
-                          setValueAs: (v) => (v === "" || isNaN(v) ? 0 : Number(v)),
-                        })}
-                        type="number"
-                        step="0.01"
-                        placeholder="3800"
-                        className="w-full px-2.5 py-2 border border-slate-300 rounded-lg text-sm bg-white font-semibold focus:ring-2 focus:ring-orange-500"
-                      />
-                      <span className="text-[10px] text-slate-500 block mt-0.5">Sueldo mensual fijo</span>
-                      {errors.baseSalary && <p className="text-red-500 text-xs mt-1">{errors.baseSalary.message}</p>}
-                    </div>
-                    <div>
-                      <label className="block text-xs font-semibold text-slate-700 mb-1">
-                        Bono Antigüedad (%)
-                      </label>
-                      <input
-                        {...register("antiquityBonusPct", {
-                          setValueAs: (v) => (v === "" || isNaN(v) ? 0 : Number(v)),
-                        })}
-                        type="number"
-                        step="0.01"
-                        placeholder="5"
-                        className="w-full px-2.5 py-2 border border-slate-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-orange-500"
-                      />
-                      <span className="text-[10px] text-slate-500 block mt-0.5">% por antigüedad</span>
-                    </div>
-                    <div>
-                      <label className="block text-xs font-semibold text-slate-700 mb-1">
-                        Bono Frontera (Bs.)
-                      </label>
-                      <input
-                        {...register("frontierBonus", {
-                          setValueAs: (v) => (v === "" || isNaN(v) ? 0 : Number(v)),
-                        })}
-                        type="number"
-                        step="0.01"
-                        placeholder="200"
-                        className="w-full px-2.5 py-2 border border-slate-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-orange-500"
-                      />
-                      <span className="text-[10px] text-slate-500 block mt-0.5">Monto fijo en Bs.</span>
-                    </div>
+
+                  {/* Columna Derecha: Esquema Salarial y Bonos */}
+                  <div className="lg:col-span-5 space-y-4">
+                    {contractTypeWatch === "destajo" ? (
+                      <div className="bg-amber-50/70 p-5 rounded-xl border border-amber-200 space-y-4">
+                        <h4 className="text-xs font-bold text-amber-900 uppercase tracking-wider pb-2 border-b border-amber-200">
+                          Esquema Salarial — Destajo
+                        </h4>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-4">
+                          <div>
+                            <label className="block text-xs font-bold text-slate-800 mb-1">
+                              Sueldo (Bs.) *
+                            </label>
+                            <input
+                              {...register("baseSalary", {
+                                setValueAs: (v) => (v === "" || isNaN(v) ? 0 : Number(v)),
+                              })}
+                              type="number"
+                              step="0.01"
+                              placeholder="0.00"
+                              className="w-full px-3.5 py-2.5 border border-slate-300 rounded-lg text-sm bg-white font-semibold focus:ring-2 focus:ring-orange-500"
+                            />
+                            <span className="text-[11px] text-slate-500 block mt-1">Sueldo base fijo (opcional 0)</span>
+                            {errors.baseSalary && <p className="text-red-500 text-xs mt-1">{errors.baseSalary.message}</p>}
+                          </div>
+
+                          <div>
+                            <label className="block text-xs font-bold text-amber-900 mb-1">
+                              Tarifa por Millar (Bs.) *
+                            </label>
+                            <input
+                              {...register("ratePerThousand", {
+                                setValueAs: (v) => (v === "" || isNaN(v) ? 0 : Number(v)),
+                              })}
+                              type="number"
+                              step="0.01"
+                              placeholder="150"
+                              className="w-full px-3.5 py-2.5 border border-amber-300 rounded-lg text-sm bg-white font-bold text-amber-900 focus:ring-2 focus:ring-amber-500"
+                            />
+                            <span className="text-[11px] text-amber-700 block mt-1">Pago por cada 1,000 ladrillos</span>
+                            {errors.ratePerThousand && <p className="text-red-500 text-xs mt-1">{errors.ratePerThousand.message}</p>}
+                          </div>
+                        </div>
+                        <p className="text-xs text-amber-800 bg-amber-100/60 p-3 rounded-lg border border-amber-200 leading-relaxed">
+                          ℹ️ El contrato al destajo computa el sueldo base más el total producido por millar en planta.
+                        </p>
+                      </div>
+                    ) : (
+                      <div className="bg-slate-50/70 p-5 rounded-xl border border-slate-200 space-y-4">
+                        <h4 className="text-xs font-bold text-slate-800 uppercase tracking-wider pb-2 border-b border-slate-200">
+                          Esquema Salarial — Fijo / Temporal
+                        </h4>
+                        <div className="space-y-4">
+                          <div>
+                            <label className="block text-xs font-bold text-slate-800 mb-1">
+                              Sueldo (Bs.) *
+                            </label>
+                            <input
+                              {...register("baseSalary", {
+                                setValueAs: (v) => (v === "" || isNaN(v) ? 0 : Number(v)),
+                              })}
+                              type="number"
+                              step="0.01"
+                              placeholder="3800"
+                              className="w-full px-3.5 py-2.5 border border-slate-300 rounded-lg text-sm bg-white font-semibold focus:ring-2 focus:ring-orange-500"
+                            />
+                            <span className="text-[11px] text-slate-500 block mt-1">Sueldo mensual fijo</span>
+                            {errors.baseSalary && <p className="text-red-500 text-xs mt-1">{errors.baseSalary.message}</p>}
+                          </div>
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <div>
+                              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                                Bono Antigüedad (%)
+                              </label>
+                              <input
+                                {...register("antiquityBonusPct", {
+                                  setValueAs: (v) => (v === "" || isNaN(v) ? 0 : Number(v)),
+                                })}
+                                type="number"
+                                step="0.01"
+                                placeholder="5"
+                                className="w-full px-3.5 py-2.5 border border-slate-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-orange-500"
+                              />
+                              <span className="text-[11px] text-slate-500 block mt-1">% por antigüedad</span>
+                            </div>
+                            <div>
+                              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                                Bono Frontera (Bs.)
+                              </label>
+                              <input
+                                {...register("frontierBonus", {
+                                  setValueAs: (v) => (v === "" || isNaN(v) ? 0 : Number(v)),
+                                })}
+                                type="number"
+                                step="0.01"
+                                placeholder="200"
+                                className="w-full px-3.5 py-2.5 border border-slate-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-orange-500"
+                              />
+                              <span className="text-[11px] text-slate-500 block mt-1">Monto fijo en Bs.</span>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    )}
                   </div>
-                )}
+                </div>
               </div>
 
-              <div className="pt-4 border-t border-slate-200 flex items-center justify-end space-x-3">
+              <div className="px-6 py-4 border-t border-slate-200 flex flex-col-reverse sm:flex-row sm:justify-end gap-3 bg-slate-50">
                 <button
                   type="button"
                   onClick={() => setIsModalOpen(false)}
-                  className="px-4 py-2 text-sm text-slate-600 hover:text-slate-800 font-medium"
+                  className="px-6 py-2.5 text-sm bg-white border border-slate-300 text-slate-700 hover:bg-slate-50 font-medium rounded-lg cursor-pointer"
                 >
                   Cancelar
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 text-sm bg-orange-600 hover:bg-orange-500 text-white font-semibold rounded-lg shadow-sm"
+                  className="px-8 py-2.5 text-sm bg-orange-600 hover:bg-orange-500 text-white font-bold rounded-lg shadow-sm cursor-pointer"
                 >
                   Guardar Empleado
                 </button>
               </div>
             </form>
           </div>
-        </div>
-      )}
+        )}
+      </div>
 
       {/* Modal Editar Ficha de Empleado */}
       {editingEmployee && (
