@@ -26,6 +26,7 @@ import {
   Sparkles,
   Wrench,
   ArrowLeft,
+  Trash2,
 } from "lucide-react";
 
 export type MovementGroupKey =
@@ -1148,10 +1149,10 @@ export default function CajaPage() {
                             <button
                               type="button"
                               onClick={() => handleVoidEntry(item)}
-                              title="Anular Movimiento"
-                              className="p-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 transition"
+                              title="Eliminar Movimiento"
+                              className="p-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 transition"
                             >
-                              <Ban className="w-3.5 h-3.5" />
+                              <Trash2 className="w-3.5 h-3.5" />
                             </button>
                           </div>
                         </td>
