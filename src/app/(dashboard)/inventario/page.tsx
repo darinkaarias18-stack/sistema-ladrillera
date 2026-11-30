@@ -125,7 +125,7 @@ export default function InventarioPage() {
     };
   }, []);
 
-  const isSuperAdmin = currentRole === "superadmin";
+  const isSuperAdmin = currentRole === "superadmin" || currentRole === "admin";
 
   // 1. Obtener todas las fechas con actividad registrada (Vaciados, Hornos, Ventas o Movimientos) + Hoy
   const availableDates = useMemo(() => {
