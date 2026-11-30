@@ -160,6 +160,7 @@ export function Sidebar() {
   const router = useRouter();
   const supabase = createClient();
   const [currentRole, setCurrentRoleState] = useState<UserRole>(store.getCurrentRole());
+  const [realSessionRole, setRealSessionRole] = useState<UserRole | null>(null);
   const [allowedModules, setAllowedModules] = useState<string[]>([]);
   const [isCollapsed, setIsCollapsed] = useState(false);
   const [openMenus, setOpenMenus] = useState<Record<string, boolean>>({
@@ -213,6 +214,7 @@ export function Sidebar() {
       try {
         const session = await getCurrentUserSession();
         if (session && session.role) {
+          setRealSessionRole(session.role);
           handleRoleChange(session.role);
           if (session.role === "superadmin" || session.role === "admin") {
             // SuperAdmin y Admin tienen acceso irrestricto a los módulos operativos
@@ -377,7 +379,8 @@ export function Sidebar() {
         </nav>
       </div>
 
-      {/* Role Switcher Sandbox footer */}
+      {/* Role Switcher Sandbox footer (Solo visible para SuperAdmin real) */}
+      {realSessionRole === "superadmin" && (
       <div className={`${isCollapsed ? "p-3 flex justify-center" : "p-4"} border-t border-slate-800 bg-slate-950/60`}>
         {isCollapsed ? (
           <button
@@ -413,6 +416,7 @@ export function Sidebar() {
           </>
         )}
       </div>
+      )}
     </aside>
   );
 }
