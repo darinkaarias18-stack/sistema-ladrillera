@@ -962,95 +962,106 @@ export default function InventarioPage() {
               </button>
             </div>
 
-            <form onSubmit={handleCreateMovement} className="p-6 space-y-4 text-xs flex-1">
-              <div>
-                <label className="block font-medium text-slate-700 mb-1">Tipo de Ladrillo *</label>
-                <select
-                  value={formBrickId}
-                  onChange={(e) => setFormBrickId(e.target.value)}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white font-medium"
-                >
-                  {brickTypes.map((bt) => (
-                    <option key={bt.id} value={bt.id}>
-                      {bt.name} ({bt.dimensions})
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <label className="block font-medium text-slate-700 mb-1">Tipo de Operación</label>
-                <select
-                  value={movementType}
-                  onChange={(e) => setMovementType(e.target.value as MovementType)}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white font-medium"
-                >
-                  <option value="salida">Salida (Rotura / Merma / Despacho)</option>
-                  <option value="entrada">Entrada Especial (Ajuste Positivo)</option>
-                  <option value="traslado">Traslado Interno (Patio -&gt; Horno -&gt; Bodega)</option>
-                </select>
-              </div>
-
-              <div>
-                <label className="block font-medium text-slate-700 mb-1">Cantidad de Ladrillos *</label>
-                <input
-                  type="number"
-                  step="50"
-                  value={quantity}
-                  onChange={(e) => setQuantity(Number(e.target.value))}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm font-semibold font-mono"
-                />
-              </div>
-
-              <div>
-                <label className="block font-medium text-slate-700 mb-1">Motivo del Ajuste / Salida *</label>
-                <select
-                  required
-                  value={reason}
-                  onChange={(e) => setReason(e.target.value)}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs bg-white font-semibold"
-                >
-                  <option value="">Selecciona un motivo...</option>
-                  {ADJUSTMENT_REASONS.map((r) => (
-                    <option key={r} value={r}>
-                      {r}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <label className="block font-medium text-slate-700 mb-1">Observaciones *</label>
-                <input
-                  required
-                  type="text"
-                  value={notes}
-                  onChange={(e) => setNotes(e.target.value)}
-                  placeholder="Ej: Detalle del conteo físico o lote afectado"
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs"
-                />
-              </div>
-
-              {modalError && (
-                <div className="p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold">
-                  {modalError}
+            <form onSubmit={handleCreateMovement} className="p-5 sm:p-8 flex-1 max-w-4xl mx-auto w-full">
+              <div className="bg-slate-50/70 p-5 sm:p-6 rounded-2xl border border-slate-200 space-y-5 text-xs">
+                <div className="pb-3 border-b border-slate-200">
+                  <h4 className="text-sm font-bold text-slate-800">Detalle del Ajuste o Movimiento Manual</h4>
+                  <p className="text-[11px] text-slate-500 mt-0.5">
+                    Registra mermas, roturas, ajustes positivos o traslados internos en el Kardex de inventario.
+                  </p>
                 </div>
-              )}
 
-              <div className="pt-4 border-t border-slate-200 flex justify-end space-x-3">
-                <button
-                  type="button"
-                  onClick={() => setIsModalOpen(false)}
-                  className="px-4 py-2 text-slate-600 hover:text-slate-800 font-semibold"
-                >
-                  Cancelar
-                </button>
-                <button
-                  type="submit"
-                  className="px-5 py-2 bg-orange-600 hover:bg-orange-500 text-white font-medium rounded-lg shadow-md"
-                >
-                  Confirmar Registro
-                </button>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block font-semibold text-slate-700 mb-1.5">Tipo de Ladrillo *</label>
+                    <select
+                      value={formBrickId}
+                      onChange={(e) => setFormBrickId(e.target.value)}
+                      className="w-full px-3.5 py-2.5 border border-slate-300 rounded-lg text-sm bg-white font-medium focus:ring-2 focus:ring-orange-500 cursor-pointer"
+                    >
+                      {brickTypes.map((bt) => (
+                        <option key={bt.id} value={bt.id}>
+                          {bt.name} ({bt.dimensions})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block font-semibold text-slate-700 mb-1.5">Tipo de Operación</label>
+                    <select
+                      value={movementType}
+                      onChange={(e) => setMovementType(e.target.value as MovementType)}
+                      className="w-full px-3.5 py-2.5 border border-slate-300 rounded-lg text-sm bg-white font-medium focus:ring-2 focus:ring-orange-500 cursor-pointer"
+                    >
+                      <option value="salida">Salida (Rotura / Merma / Despacho)</option>
+                      <option value="entrada">Entrada Especial (Ajuste Positivo)</option>
+                      <option value="traslado">Traslado Interno (Patio -&gt; Horno -&gt; Bodega)</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block font-semibold text-slate-700 mb-1.5">Cantidad de Ladrillos *</label>
+                    <input
+                      type="number"
+                      step="50"
+                      value={quantity}
+                      onChange={(e) => setQuantity(Number(e.target.value))}
+                      className="w-full px-3.5 py-2.5 border border-slate-300 rounded-lg text-sm bg-white font-bold font-mono focus:ring-2 focus:ring-orange-500"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block font-semibold text-slate-700 mb-1.5">Motivo del Ajuste / Salida *</label>
+                    <select
+                      required
+                      value={reason}
+                      onChange={(e) => setReason(e.target.value)}
+                      className="w-full px-3.5 py-2.5 border border-slate-300 rounded-lg text-sm bg-white font-semibold focus:ring-2 focus:ring-orange-500 cursor-pointer"
+                    >
+                      <option value="">Selecciona un motivo...</option>
+                      {ADJUSTMENT_REASONS.map((r) => (
+                        <option key={r} value={r}>
+                          {r}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="md:col-span-2">
+                    <label className="block font-semibold text-slate-700 mb-1.5">Observaciones *</label>
+                    <input
+                      required
+                      type="text"
+                      value={notes}
+                      onChange={(e) => setNotes(e.target.value)}
+                      placeholder="Ej: Detalle del conteo físico o lote afectado"
+                      className="w-full px-3.5 py-2.5 border border-slate-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-orange-500"
+                    />
+                  </div>
+                </div>
+
+                {modalError && (
+                  <div className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold">
+                    {modalError}
+                  </div>
+                )}
+
+                <div className="pt-4 border-t border-slate-200 flex flex-col-reverse sm:flex-row sm:justify-end gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setIsModalOpen(false)}
+                    className="px-6 py-2.5 bg-white border border-slate-300 text-slate-700 hover:bg-slate-50 font-semibold rounded-lg text-sm cursor-pointer"
+                  >
+                    Cancelar
+                  </button>
+                  <button
+                    type="submit"
+                    className="px-7 py-2.5 bg-orange-600 hover:bg-orange-500 text-white font-bold rounded-lg shadow-sm text-sm cursor-pointer"
+                  >
+                    Confirmar Registro
+                  </button>
+                </div>
               </div>
             </form>
           </div>
