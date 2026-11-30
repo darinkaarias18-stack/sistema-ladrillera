@@ -280,9 +280,6 @@ export function Sidebar() {
         {/* Navigation Links */}
         <nav className="p-3 space-y-1">
           {NAV_ITEMS.map((item) => {
-            const isAllowed = item.allowedRoles.includes(currentRole);
-            if (!isAllowed && currentRole !== "superadmin") return null;
-
             // Si es la sección desplegable
             if (item.subItems) {
               const visibleSubItems = item.subItems.filter((sub) => isPathAllowed(sub.href));

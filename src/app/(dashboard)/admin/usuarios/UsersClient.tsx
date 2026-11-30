@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react"
 import { Profile, UserRole, Employee } from "@/types/database.types"
 import { store } from "@/lib/store"
-import { createUserAction, deleteUserAction, updateUserAction } from "./actions"
+import { createUserAction, deleteUserAction, updateUserAction, getWhatsAppAccessAction } from "./actions"
 import { AuditLogger } from "@/lib/audit-logger"
 import {
   Plus,
@@ -23,7 +23,8 @@ import {
   ShieldAlert,
   ShieldCheck,
   ArrowLeft,
-  Phone
+  Phone,
+  MessageCircle
 } from "lucide-react"
 import { getCurrentUserSession } from "@/actions/auth"
 import {
@@ -240,6 +241,50 @@ export function UsersClient({ initialProfiles, currentUserRole, employees: propE
       return
     }
     setUserToDelete(profile)
+  }
+
+  const handleSendFormWhatsApp = async () => {
+    const cleanWa = whatsappValue.trim()
+    if (!cleanWa) {
+      alert("Ingresa primero el Número de WhatsApp en el formulario.")
+      return
+    }
+    const cleanEmail = emailValue.trim()
+    if (!cleanEmail) {
+      alert("Ingresa el Correo Electrónico del usuario.")
+      return
+    }
+
+    let pwd = passwordValue.trim()
+    if (!pwd && editingProfile) {
+      try {
+        const res = await getWhatsAppAccessAction(editingProfile.id)
+        if (res && "hasPassword" in res && res.hasPassword && res.password) {
+          pwd = res.password
+        }
+      } catch {}
+    }
+
+    if (!pwd) {
+      alert(
+        "Para enviar la contraseña en el mensaje, escríbela primero en el campo 'Contraseña' / 'Asignar Nueva Contraseña' (y haz clic en Guardar Cambios si deseas actualizarla)."
+      )
+      return
+    }
+
+    const digits = cleanWa.replace(/\D/g, "")
+    const phone = digits.length === 8 ? `591${digits}` : digits
+    const loginUrl = typeof window !== "undefined" ? `${window.location.origin}/login` : "https://www.incegua.com/login"
+    const roleLabel = roleNames[selectedRole] || selectedRole
+
+    let msg = `*INCEGUA S.R.L. - Accesos al Sistema ERP*\n\n`
+    msg += `Hola *${fullNameValue.trim() || "Usuario"}*, aquí tienes tus credenciales de acceso:\n\n`
+    msg += `- *Enlace:* ${loginUrl}\n`
+    msg += `- *Usuario (Correo):* ${cleanEmail}\n`
+    msg += `- *Contraseña:* ${pwd}\n`
+    msg += `- *Rol:* ${roleLabel}`
+
+    window.open(`https://wa.me/${phone}?text=${encodeURIComponent(msg)}`, "_blank")
   }
 
   const openEditModal = (profile: Profile) => {
@@ -938,25 +983,36 @@ export function UsersClient({ initialProfiles, currentUserRole, employees: propE
             </div>
 
             {/* Footer */}
-            <div className="px-6 py-4 border-t border-slate-200 flex flex-col-reverse sm:flex-row sm:justify-end gap-3 bg-slate-50">
+            <div className="px-6 py-4 border-t border-slate-200 flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-3 bg-slate-50">
               <button
                 type="button"
-                onClick={() => setIsModalOpen(false)}
-                className="px-6 py-2.5 bg-white border border-slate-300 text-slate-700 rounded-lg hover:bg-slate-50 transition-colors text-sm font-medium cursor-pointer"
+                onClick={handleSendFormWhatsApp}
+                className="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg transition-all text-sm font-bold shadow-sm flex items-center justify-center gap-2 cursor-pointer"
               >
-                Cancelar
+                <MessageCircle className="w-4 h-4" />
+                <span>Enviar los accesos al WhatsApp</span>
               </button>
-              <button
-                type="submit"
-                disabled={loading}
-                className="px-8 py-2.5 bg-orange-600 hover:bg-orange-700 text-white rounded-lg transition-all text-sm font-bold disabled:opacity-50 shadow-md shadow-orange-900/20 flex items-center justify-center gap-2 cursor-pointer"
-              >
-                {loading ? (
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                ) : (
-                  editingProfile ? "Guardar Cambios" : "Crear Usuario"
-                )}
-              </button>
+
+              <div className="flex flex-col-reverse sm:flex-row gap-3">
+                <button
+                  type="button"
+                  onClick={() => setIsModalOpen(false)}
+                  className="px-6 py-2.5 bg-white border border-slate-300 text-slate-700 rounded-lg hover:bg-slate-50 transition-colors text-sm font-medium cursor-pointer"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="px-8 py-2.5 bg-orange-600 hover:bg-orange-700 text-white rounded-lg transition-all text-sm font-bold disabled:opacity-50 shadow-md shadow-orange-900/20 flex items-center justify-center gap-2 cursor-pointer"
+                >
+                  {loading ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    editingProfile ? "Guardar Cambios" : "Crear Usuario"
+                  )}
+                </button>
+              </div>
             </div>
           </form>
         </div>

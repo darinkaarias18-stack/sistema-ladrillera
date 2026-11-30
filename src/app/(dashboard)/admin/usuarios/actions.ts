@@ -2,6 +2,38 @@
 
 import { createClient } from "@supabase/supabase-js"
 import { createServerClient } from "@/lib/supabase/server"
+import crypto from "crypto"
+
+function getEncryptionKey(): Buffer {
+  const secret = process.env.SUPABASE_SERVICE_ROLE_KEY || "incegua-fallback-key";
+  return crypto.createHash("sha256").update(secret).digest();
+}
+
+function encryptAccessPassword(plain: string): string {
+  const key = getEncryptionKey();
+  const iv = crypto.randomBytes(12);
+  const cipher = crypto.createCipheriv("aes-256-gcm", key, iv);
+  const encrypted = Buffer.concat([cipher.update(plain, "utf8"), cipher.final()]);
+  const tag = cipher.getAuthTag();
+  return `${iv.toString("hex")}:${tag.toString("hex")}:${encrypted.toString("hex")}`;
+}
+
+function decryptAccessPassword(payload: string): string | null {
+  try {
+    const [ivHex, tagHex, dataHex] = payload.split(":");
+    if (!ivHex || !tagHex || !dataHex) return null;
+    const key = getEncryptionKey();
+    const decipher = crypto.createDecipheriv("aes-256-gcm", key, Buffer.from(ivHex, "hex"));
+    decipher.setAuthTag(Buffer.from(tagHex, "hex"));
+    const decrypted = Buffer.concat([
+      decipher.update(Buffer.from(dataHex, "hex")),
+      decipher.final(),
+    ]);
+    return decrypted.toString("utf8");
+  } catch {
+    return null;
+  }
+}
 
 export async function createUserAction(formData: FormData) {
   // 1. Validate that the current user is an admin
@@ -71,6 +103,7 @@ export async function createUserAction(formData: FormData) {
       position,
       whatsapp,
       allowed_modules,
+      access_key_enc: encryptAccessPassword(password),
     }
   })
 
@@ -267,6 +300,9 @@ export async function updateUserAction(formData: FormData) {
     return { error: "Faltan campos obligatorios" }
   }
 
+  const { data: existingAuthUser } = await adminClient.auth.admin.getUserById(targetUserId);
+  const existingAccessEnc = existingAuthUser?.user?.user_metadata?.access_key_enc;
+
   // Actualizar en Auth (user_metadata, email y password)
   const authUpdatePayload: any = {
     user_metadata: {
@@ -275,6 +311,11 @@ export async function updateUserAction(formData: FormData) {
       position,
       whatsapp,
       allowed_modules,
+      ...(password && password !== ""
+        ? { access_key_enc: encryptAccessPassword(password) }
+        : existingAccessEnc
+        ? { access_key_enc: existingAccessEnc }
+        : {}),
     }
   };
 
@@ -331,4 +372,48 @@ export async function updateUserAction(formData: FormData) {
   }
 
   return { success: true }
+}
+
+export async function getWhatsAppAccessAction(targetUserId: string) {
+  const supabaseServer = await createServerClient();
+  const { data: { user } } = await supabaseServer.auth.getUser();
+  if (!user) return { error: "No autorizado" };
+
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || "";
+  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY || "";
+  const adminClient = createClient(supabaseUrl, serviceKey);
+
+  const isMasterRequester =
+    user.email?.toLowerCase() === "darinka.arias18@gmail.com" ||
+    user.user_metadata?.role?.toLowerCase() === "superadmin";
+
+  const { data: requesterProfile } = await adminClient
+    .from("profiles")
+    .select("role")
+    .eq("id", user.id)
+    .single();
+
+  const normalizedRole = isMasterRequester
+    ? "superadmin"
+    : (requesterProfile?.role?.toLowerCase() || user.user_metadata?.role?.toLowerCase() || "");
+
+  if (normalizedRole !== "superadmin" && normalizedRole !== "admin") {
+    return { error: "Solo administradores pueden consultar accesos." };
+  }
+
+  const { data: targetData, error: targetErr } = await adminClient.auth.admin.getUserById(targetUserId);
+  if (targetErr || !targetData?.user) {
+    return { error: "No se pudo obtener la información del usuario." };
+  }
+
+  const meta = targetData.user.user_metadata || {};
+  const enc = meta.access_key_enc as string | undefined;
+  const plainPassword = enc ? decryptAccessPassword(enc) : null;
+
+  return {
+    success: true,
+    hasPassword: Boolean(plainPassword),
+    password: plainPassword || "",
+    whatsapp: (meta.whatsapp as string) || "",
+  };
 }
