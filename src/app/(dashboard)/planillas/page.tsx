@@ -1282,11 +1282,17 @@ export default function PlanillasPage() {
         </div>
       )}
 
-      {/* MODAL GENERAR NUEVO PERIODO */}
+      {/* PANEL LATERAL DERECHO: GENERAR NUEVO PERIODO */}
       {isPeriodModalOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-xl shadow-2xl border border-slate-200 w-full max-w-md overflow-hidden animate-in fade-in zoom-in duration-200">
-            <div className="px-6 py-4 border-b border-slate-800 flex items-center justify-between bg-slate-900 text-white">
+        <div
+          className="fixed inset-0 z-50 bg-slate-950/40 backdrop-blur-xs flex justify-end"
+          onClick={() => setIsPeriodModalOpen(false)}
+        >
+          <div
+            className="bg-white h-full w-full max-w-md shadow-2xl border-l border-slate-200 flex flex-col overflow-hidden animate-in slide-in-from-right duration-200"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-6 py-5 border-b border-slate-800 flex items-center justify-between bg-slate-900 text-white shrink-0">
               <div className="flex items-center space-x-3">
                 <div className="w-9 h-9 rounded-lg bg-orange-600 text-white flex items-center justify-center shadow-xs">
                   <Calendar className="w-5 h-5" />
@@ -1301,7 +1307,8 @@ export default function PlanillasPage() {
               </button>
             </div>
 
-            <form onSubmit={handleCreatePeriod} className="p-6 space-y-4 text-xs">
+            <form onSubmit={handleCreatePeriod} className="p-6 flex-1 flex flex-col justify-between overflow-y-auto text-xs">
+              <div className="space-y-5">
               <div>
                 <label className="block font-semibold text-slate-700 mb-1">Frecuencia de Planilla</label>
                 <select
@@ -1338,11 +1345,12 @@ export default function PlanillasPage() {
                 </div>
               </div>
 
-              <p className="text-[11px] text-slate-500 bg-slate-50 p-2.5 rounded-lg border border-slate-200">
+              <p className="text-[11px] text-slate-500 bg-slate-50 p-3 rounded-lg border border-slate-200 leading-relaxed">
                 Se creará el periodo y podrá registrar a los trabajadores con el botón <strong>"+ Registrar Empleado a Planilla"</strong>.
               </p>
+              </div>
 
-              <div className="pt-4 border-t border-slate-200 flex justify-end space-x-3">
+              <div className="pt-4 mt-6 border-t border-slate-200 flex justify-end space-x-3 shrink-0">
                 <button
                   type="button"
                   onClick={() => setIsPeriodModalOpen(false)}
