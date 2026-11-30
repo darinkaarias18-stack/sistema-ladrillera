@@ -274,7 +274,7 @@ export function UsersClient({ initialProfiles, currentUserRole, employees: propE
 
     const digits = cleanWa.replace(/\D/g, "")
     const phone = digits.length === 8 ? `591${digits}` : digits
-    const loginUrl = "https://www.incegua.com/login"
+    const loginUrl = "www.incegua.com/login"
     const roleLabel = roleNames[selectedRole] || selectedRole
 
     let msg = `*INCEGUA S.R.L. - Accesos al Sistema ERP*\n\n`
