@@ -37,8 +37,8 @@ export default async function UsuariosPage() {
     redirect("/")
   }
 
-  // 2. Fetch profiles and auth users using admin client to retrieve custom roles from user_metadata
-  const [{ data: profiles, error }, { data: authUsers }] = await Promise.all([
+  // 2. Fetch profiles and auth users using admin client (con fallback al cliente autenticado si la service key falla)
+  const [{ data: adminProfiles, error: adminProfilesError }, { data: authUsers, error: authUsersError }] = await Promise.all([
     adminClient
       .from("profiles")
       .select("id, full_name, position, role, email, created_at")
@@ -46,13 +46,39 @@ export default async function UsuariosPage() {
     adminClient.auth.admin.listUsers()
   ]);
 
-  if (error) {
-    console.error("Error fetching profiles:", error)
+  let profiles = adminProfiles;
+
+  if (adminProfilesError) {
+    console.warn(
+      "Admin profiles fetch failed, falling back to authenticated client:",
+      adminProfilesError.message || adminProfilesError.code || "Error desconocido"
+    );
+    const { data: sessionProfiles, error: sessionProfilesError } = await supabase
+      .from("profiles")
+      .select("id, full_name, position, role, email, created_at")
+      .order("created_at", { ascending: false });
+
+    if (sessionProfilesError) {
+      console.error(
+        "Error fetching profiles (session fallback):",
+        sessionProfilesError.message || sessionProfilesError.code || "Error desconocido"
+      );
+    } else {
+      profiles = sessionProfiles;
+    }
+  }
+
+  if (authUsersError) {
+    console.warn(
+      "Admin listUsers failed:",
+      authUsersError.message || "Error desconocido"
+    );
   }
 
   const authUserMap = new Map((authUsers?.users || []).map(u => [u.id, u]));
+  const profileIds = new Set((profiles || []).map(p => p.id));
 
-  const mergedProfiles = (profiles || []).map(p => {
+  const mergedFromProfiles = (profiles || []).map(p => {
     const authUser = authUserMap.get(p.id);
     const metaRole = authUser?.user_metadata?.role;
     const metaAllowedModules = authUser?.user_metadata?.allowed_modules;
@@ -65,6 +91,21 @@ export default async function UsuariosPage() {
       allowed_modules: metaAllowedModules || [],
     };
   });
+
+  // Incluir también usuarios existentes en auth.users que aún no tengan fila en profiles
+  const missingFromProfiles = (authUsers?.users || [])
+    .filter(u => !profileIds.has(u.id))
+    .map(u => ({
+      id: u.id,
+      full_name: u.user_metadata?.full_name || u.email || "Usuario",
+      position: u.user_metadata?.position || "",
+      role: (u.user_metadata?.role || "cajero") as any,
+      email: u.email || "",
+      created_at: u.created_at,
+      allowed_modules: u.user_metadata?.allowed_modules || [],
+    }));
+
+  const mergedProfiles = [...mergedFromProfiles, ...missingFromProfiles];
 
   // Si quien accede es Admin (no SuperAdmin), ocultar la cuenta principal de SuperAdmin ("mi usuario")
   const roleFilteredProfiles = normalizedRole === "superadmin"
