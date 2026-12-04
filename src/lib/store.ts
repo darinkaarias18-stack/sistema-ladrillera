@@ -81,13 +81,71 @@ class MemoryStore {
     this.initCustomers();
     this.initBatches();
     this.initBrickTypes();
+    this.initCachedModules();
 
-    // Sincronizar automáticamente con Supabase en el navegador
+    // Sincronizar automáticamente con Supabase en el navegador sin demora inicial
     if (typeof window !== "undefined") {
-      setTimeout(() => {
+      queueMicrotask(() => {
         supabaseSync.pullFromSupabase();
-      }, 50);
+      });
     }
+  }
+
+  private loadCachedList<T>(key: string): T[] | null {
+    if (typeof window === "undefined") return null;
+    try {
+      const saved = localStorage.getItem(key);
+      if (!saved) return null;
+      const parsed = JSON.parse(saved);
+      return Array.isArray(parsed) ? parsed : null;
+    } catch {
+      return null;
+    }
+  }
+
+  private saveCachedList(key: string, value: unknown) {
+    if (typeof window === "undefined") return;
+    try {
+      localStorage.setItem(key, JSON.stringify(value));
+    } catch {}
+  }
+
+  private initCachedModules() {
+    const stock = this.loadCachedList<InventoryStock>("erp_inventory_stock");
+    if (stock) this.stock = stock;
+
+    const movements = this.loadCachedList<InventoryMovement>("erp_inventory_movements");
+    if (movements) this.movements = movements;
+
+    const orders = this.loadCachedList<Order>("erp_orders");
+    if (orders) this.orders = orders;
+
+    const sales = this.loadCachedList<Sale>("erp_sales");
+    if (sales) this.sales = sales;
+
+    const periods = this.loadCachedList<PayrollPeriod>("erp_payroll_periods");
+    if (periods) this.payrollPeriods = periods;
+
+    const advances = this.loadCachedList<EmployeeAdvance>("erp_employee_advances");
+    if (advances) this.advances = advances;
+
+    const cash = this.loadCachedList<CashLedgerEntry>("erp_cash_ledger");
+    if (cash) this.cashLedger = cash;
+
+    const attendance = this.loadCachedList<EmployeeAttendance>("erp_employee_attendance");
+    if (attendance) this.attendances = attendance;
+
+    const settlements = this.loadCachedList<EmployeeSettlement>("erp_employee_settlements");
+    if (settlements) this.settlements = settlements;
+
+    const hornos = this.loadCachedList<HornoCycle>("erp_horno_cycles");
+    if (hornos) this.hornoCycles = hornos;
+
+    const patio = this.loadCachedList<PatioDespacho>("erp_patio_despachos");
+    if (patio) this.patioDespachos = patio;
+
+    const discounts = this.loadCachedList<CityDiscount>("erp_city_discounts");
+    if (discounts) this.cityDiscounts = discounts;
   }
 
   loadFromSupabaseData(data: {
@@ -144,42 +202,51 @@ class MemoryStore {
     }
     if (Array.isArray(data.inventoryMovements)) {
       this.movements = data.inventoryMovements;
+      this.saveCachedList("erp_inventory_movements", this.movements);
     }
     if (Array.isArray(data.orders)) {
       this.orders = data.orders;
+      this.saveCachedList("erp_orders", this.orders);
     }
     if (Array.isArray(data.sales)) {
       this.sales = data.sales;
+      this.saveCachedList("erp_sales", this.sales);
     }
     if (Array.isArray(data.payrollPeriods)) {
       this.payrollPeriods = data.payrollPeriods;
+      this.saveCachedList("erp_payroll_periods", this.payrollPeriods);
     }
     if (Array.isArray(data.payrollDetails)) {
       this.payrollDetails = data.payrollDetails;
-      if (typeof window !== "undefined") {
-        localStorage.setItem("erp_payroll_details", JSON.stringify(this.payrollDetails));
-      }
+      this.saveCachedList("erp_payroll_details", this.payrollDetails);
     }
     if (Array.isArray(data.employeeAdvances)) {
       this.advances = data.employeeAdvances;
+      this.saveCachedList("erp_employee_advances", this.advances);
     }
     if (Array.isArray(data.cashLedger)) {
       this.cashLedger = data.cashLedger;
+      this.saveCachedList("erp_cash_ledger", this.cashLedger);
     }
     if (Array.isArray(data.employeeAttendance)) {
       this.attendances = data.employeeAttendance;
+      this.saveCachedList("erp_employee_attendance", this.attendances);
     }
     if (Array.isArray(data.employeeSettlements)) {
       this.settlements = data.employeeSettlements;
+      this.saveCachedList("erp_employee_settlements", this.settlements);
     }
     if (Array.isArray(data.hornoCycles)) {
       this.hornoCycles = data.hornoCycles;
+      this.saveCachedList("erp_horno_cycles", this.hornoCycles);
     }
     if (Array.isArray(data.patioDespachos)) {
       this.patioDespachos = data.patioDespachos;
+      this.saveCachedList("erp_patio_despachos", this.patioDespachos);
     }
     if (Array.isArray(data.cityDiscounts)) {
       this.cityDiscounts = data.cityDiscounts;
+      this.saveCachedList("erp_city_discounts", this.cityDiscounts);
     }
   }
 

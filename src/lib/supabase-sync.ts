@@ -357,10 +357,10 @@ class SupabaseSyncEngine {
     // Iniciar auto-sync cada 30 segundos en segundo plano
     this.startAutoSync(30);
 
-    // Ejecución inicial después de que la página cargue
-    setTimeout(() => {
+    // Ejecución inicial inmediata después de que el módulo cargue
+    queueMicrotask(() => {
       this.pullFromSupabase();
-    }, 100);
+    });
   }
 
   public startAutoSync(intervalSeconds = 30) {
