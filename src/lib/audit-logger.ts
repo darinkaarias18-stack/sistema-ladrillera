@@ -108,6 +108,7 @@ const INITIAL_AUDIT_LOGS: AuditLogEntry[] = [
 
 export class AuditLogger {
   private static logs: AuditLogEntry[] = [...INITIAL_AUDIT_LOGS];
+  static pendingMigration = false;
 
   private static initFromStorage() {
     if (typeof window !== "undefined") {
@@ -192,7 +193,8 @@ export class AuditLogger {
       user_name?: string;
       user_email?: string;
       user_role?: UserRole;
-    }
+    },
+    skipRemoteSync = false
   ): AuditLogEntry {
     try {
       AuditLogger.initFromStorage();
@@ -237,9 +239,10 @@ export class AuditLogger {
       AuditLogger.saveToStorage();
 
       // Persistir de forma asíncrona en la tabla inmutable de Supabase
-      if (typeof window !== "undefined") {
+      if (!skipRemoteSync && typeof window !== "undefined") {
         fetch("/api/audit", {
           method: "POST",
+          keepalive: true,
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             action: newEntry.action,
@@ -272,17 +275,68 @@ export class AuditLogger {
     }
   }
 
+  static async logAsync(
+    entry: Omit<AuditLogEntry, "id" | "timestamp" | "user_id" | "user_name" | "user_email" | "user_role"> & {
+      user_id?: string;
+      user_name?: string;
+      user_email?: string;
+      user_role?: UserRole;
+    }
+  ): Promise<AuditLogEntry> {
+    const newEntry = AuditLogger.log(entry, true);
+    if (typeof window !== "undefined") {
+      try {
+        await fetch("/api/audit", {
+          method: "POST",
+          keepalive: true,
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: newEntry.action,
+            severity: newEntry.severity,
+            module: newEntry.module,
+            entity_id: newEntry.entity_id,
+            description: newEntry.description,
+            details: newEntry.details,
+          }),
+        });
+      } catch {
+        // Silencioso en caso de estar offline
+      }
+    }
+    return newEntry;
+  }
+
   static logSecurityAlert(
     severity: AuditSeverity,
     description: string,
     details?: Record<string, unknown>,
     user?: { id?: string; name?: string; email?: string; role?: UserRole }
   ): AuditLogEntry {
+    let resolvedUser = user;
+    if (!resolvedUser && typeof window !== "undefined") {
+      try {
+        const storedUser = localStorage.getItem("erp_current_user");
+        if (storedUser) {
+          const parsed = JSON.parse(storedUser);
+          if (parsed?.email || parsed?.id) {
+            resolvedUser = {
+              id: parsed.id,
+              name: parsed.name || parsed.fullName || parsed.full_name,
+              email: parsed.email,
+              role: parsed.role,
+            };
+          }
+        }
+      } catch {
+        // Ignorar error de parseo
+      }
+    }
+
     return AuditLogger.log({
-      user_id: user?.id || "anon",
-      user_name: user?.name || "Desconocido",
-      user_email: user?.email || "anon@sistema.local",
-      user_role: user?.role || "produccion",
+      user_id: resolvedUser?.id || "anon",
+      user_name: resolvedUser?.name || "Desconocido",
+      user_email: resolvedUser?.email || "anon@sistema.local",
+      user_role: resolvedUser?.role || "produccion",
       action: "SECURITY_ALERT",
       severity,
       module: "seguridad",
@@ -301,8 +355,16 @@ export class AuditLogger {
       });
       if (res.ok) {
         const json = await res.json();
+        AuditLogger.pendingMigration = Boolean(json.pending_migration);
         if (json.success && Array.isArray(json.logs) && json.logs.length > 0) {
-          AuditLogger.logs = json.logs;
+          AuditLogger.initFromStorage();
+          const serverIds = new Set(json.logs.map((l: AuditLogEntry) => l.id));
+          const localOnly = AuditLogger.logs.filter(
+            (l) => !serverIds.has(l.id) && !l.id.startsWith("log-fallback-")
+          );
+          AuditLogger.logs = [...json.logs, ...localOnly].sort(
+            (a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime()
+          );
           AuditLogger.saveToStorage();
           return AuditLogger.logs;
         }

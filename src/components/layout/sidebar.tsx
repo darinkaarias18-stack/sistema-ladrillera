@@ -140,7 +140,7 @@ const NAV_ITEMS: NavItem[] = [
     name: "Plantillas ERP",
     href: "/plantillas-erp",
     icon: LayoutTemplate,
-    allowedRoles: ["superadmin", "admin", "cajero", "entrega_recepcion", "ing_produccion", "produccion", "ventas"],
+    allowedRoles: ["superadmin"],
   },
   {
     name: "Gestión de Usuarios",

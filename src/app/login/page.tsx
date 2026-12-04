@@ -92,7 +92,7 @@ export default function LoginPage() {
           );
         }
 
-        AuditLogger.log({
+        await AuditLogger.logAsync({
           user_id: data.user.id,
           user_name: data.user.user_metadata?.full_name || finalEmail,
           user_email: finalEmail,

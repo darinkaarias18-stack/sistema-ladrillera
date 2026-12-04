@@ -558,7 +558,7 @@ export default function PlanillasPage() {
             <table className="w-full border-collapse text-[11px]">
               <thead>
                 <tr className="bg-slate-900 text-white border-b-2 border-slate-700 font-bold uppercase select-none">
-                  <th className="py-2.5 px-2 text-center border border-slate-700 w-10">Nº</th>
+                  <th className="py-2.5 px-2.5 text-center border border-slate-700 min-w-11">Nº</th>
                   <th className="py-2.5 px-3 text-left border border-slate-700 min-w-44">NOMBRES Y APELLIDOS</th>
                   <th className="py-2.5 px-2 text-left border border-slate-700 min-w-28">CARGO</th>
                   <th className="py-2.5 px-2 text-center border border-slate-700 min-w-24">FECHA DE INGRESO</th>
@@ -584,8 +584,8 @@ export default function PlanillasPage() {
                     LIQUIDO PAGABLE
                   </th>
                   <th className="py-2.5 px-3 text-center border border-slate-700 min-w-24">FIRMA</th>
-                  {/* OPCION PARA EDITAR AL LADO DE CADA FILA (STICKY A LA DERECHA) */}
-                  <th className="py-2.5 px-3 text-center border border-slate-700 min-w-32 bg-slate-900 sticky right-0 z-20 shadow-[-4px_0_6px_-2px_rgba(0,0,0,0.3)] print:hidden">
+                  {/* OPCION PARA EDITAR AL LADO DE CADA FILA */}
+                  <th className="py-2.5 px-3 text-center border border-slate-700 min-w-32 bg-slate-900 print:hidden whitespace-nowrap">
                     {allowEditOrDelete ? "OPCIÓN EDITAR" : "ACCIONES"}
                   </th>
                 </tr>
@@ -754,8 +754,8 @@ export default function PlanillasPage() {
                           )}
                         </td>
 
-                        {/* 15. OPCION PARA EDITAR AL LADO DE CADA FILA (STICKY DERECHA) */}
-                        <td className="py-1.5 px-3 text-center border border-slate-300 sticky right-0 bg-white group-hover:bg-orange-50/40 z-10 shadow-[-4px_0_6px_-2px_rgba(0,0,0,0.1)] print:hidden whitespace-nowrap">
+                        {/* 15. OPCION PARA EDITAR AL LADO DE CADA FILA */}
+                        <td className="py-1.5 px-3 text-center border border-slate-300 bg-white group-hover:bg-orange-50/40 print:hidden whitespace-nowrap">
                           <div className="flex items-center justify-center space-x-1.5">
                             {allowEditOrDelete && (
                               <button
@@ -813,7 +813,7 @@ export default function PlanillasPage() {
                       {formatMoney(totals.netPay)}
                     </td>
                     <td className="py-2.5 px-2 text-center border border-slate-400"></td>
-                    <td className="py-2.5 px-2 text-center border border-slate-400 sticky right-0 bg-[#fffb8f] z-10 shadow-[-4px_0_6px_-2px_rgba(0,0,0,0.1)] print:hidden"></td>
+                    <td className="py-2.5 px-2 text-center border border-slate-400 bg-[#fffb8f] print:hidden"></td>
                   </tr>
                 )}
               </tbody>

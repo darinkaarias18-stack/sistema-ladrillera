@@ -34,8 +34,8 @@ export function Header({ title }: { title: string }) {
   const router = useRouter();
 
   const handleLogout = async () => {
-    AuditLogger.log({
-      action: "LOGIN_SUCCESS",
+    await AuditLogger.logAsync({
+      action: "LOGOUT",
       severity: "low",
       module: "seguridad",
       description: `Cierre de sesión seguro para ${userName} (${role})`,

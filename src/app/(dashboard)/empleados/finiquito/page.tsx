@@ -1,6 +1,7 @@
 "use client";
 
 import { Header } from "@/components/layout/header";
+import { PageHeroBanner } from "@/components/layout/PageHeroBanner";
 import { store } from "@/lib/store";
 import { Employee, SettlementReason, EmployeeSettlement } from "@/types/database.types";
 import { useState, useEffect, useMemo } from "react";
@@ -534,6 +535,13 @@ export default function FiniquitoPage() {
         <Header title="Cálculo de Finiquito Oficial MTEPS - Bolivia" />
 
         <div className="p-6 space-y-6 max-w-7xl mx-auto">
+          <PageHeroBanner
+            badge="Liquidación Oficial MTEPS · Bolivia"
+            badgeIcon={<FileText className="w-3.5 h-3.5" />}
+            title="Finiquito"
+            description="Cálculo de indemnización, desahucio, aguinaldo, vacaciones y beneficios sociales conforme a la normativa laboral vigente."
+          />
+
           {savedBanner && (
             <div className="bg-emerald-50 border border-emerald-300 text-emerald-900 px-4 py-3 rounded-xl flex items-center justify-between gap-3 text-xs font-semibold">
               <div className="flex items-center gap-2">

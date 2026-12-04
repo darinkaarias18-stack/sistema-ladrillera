@@ -4,6 +4,7 @@ import { useEffect, useState, useRef, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { AuditLogger } from "@/lib/audit-logger";
+import type { UserRole } from "@/types/database.types";
 import { Clock, ShieldAlert, LogOut, RefreshCw } from "lucide-react";
 
 // Tiempo por defecto: 15 minutos de inactividad (en milisegundos)
@@ -34,25 +35,46 @@ export function InactivityGuard() {
     isLoggingOutRef.current = true;
 
     try {
+      const supabase = createClient();
+      let userId: string | undefined;
       let userName = "Usuario";
-      let userRole = "operario";
+      let userEmail: string | undefined;
+      let userRole: UserRole = "cajero";
+
       if (typeof window !== "undefined") {
         const stored = localStorage.getItem("erp_current_user");
         if (stored) {
           try {
             const parsed = JSON.parse(stored);
-            userName = parsed.name || userName;
-            userRole = parsed.role || userRole;
+            userId = parsed.id;
+            userName = parsed.name || parsed.fullName || userName;
+            userEmail = parsed.email;
+            userRole = (parsed.role as UserRole) || userRole;
           } catch {}
         }
       }
 
-      AuditLogger.logSecurityAlert(
-        "medium",
-        `Cierre de sesión automático por inactividad prolongada (15 minutos) para ${userName} (${userRole})`
-      );
+      if (!userEmail) {
+        const { data: { user } } = await supabase.auth.getUser();
+        if (user) {
+          userId = user.id;
+          userEmail = user.email;
+          userName = (user.user_metadata?.full_name as string) || user.email || userName;
+          userRole = (user.user_metadata?.role as UserRole) || userRole;
+        }
+      }
 
-      const supabase = createClient();
+      await AuditLogger.logAsync({
+        user_id: userId,
+        user_name: userName,
+        user_email: userEmail,
+        user_role: userRole,
+        action: "LOGOUT",
+        severity: "medium",
+        module: "seguridad",
+        description: `Cierre de sesión automático por inactividad prolongada (15 minutos) para ${userName} (${userRole})`,
+      });
+
       await supabase.auth.signOut();
 
       if (typeof window !== "undefined") {

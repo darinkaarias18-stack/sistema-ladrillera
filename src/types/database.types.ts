@@ -374,6 +374,7 @@ export type AuditActionType =
   | 'DELETE'
   | 'LOGIN_SUCCESS'
   | 'LOGIN_FAILED'
+  | 'LOGOUT'
   | 'SECURITY_ALERT'
   | 'EXPORT_DATA'
   | 'STOCK_ADJUSTMENT'

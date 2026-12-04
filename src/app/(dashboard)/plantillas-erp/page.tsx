@@ -1,8 +1,10 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { useRouter } from "next/navigation";
 import { Header } from "@/components/layout/header";
 import { PageHeroBanner } from "@/components/layout/PageHeroBanner";
+import { getCurrentUserSession } from "@/actions/auth";
 import {
   WIN7_PALETTES,
   Win7PaletteId,
@@ -18,11 +20,24 @@ import {
 } from "lucide-react";
 
 export default function PlantillasErpPage() {
+  const router = useRouter();
   const [selectedPalette, setSelectedPalette] = useState<Win7PaletteId>("terracota");
+  const [authorized, setAuthorized] = useState<boolean>(false);
 
   useEffect(() => {
     setSelectedPalette(getStoredWin7Theme());
-  }, []);
+    getCurrentUserSession().then((session) => {
+      if (!session || session.role !== "superadmin") {
+        router.replace("/");
+        return;
+      }
+      setAuthorized(true);
+    });
+  }, [router]);
+
+  if (!authorized) {
+    return null;
+  }
 
   const palette = WIN7_PALETTES.find((p) => p.id === selectedPalette) || WIN7_PALETTES[0];
   const isLightTheme = palette.id === "claro-oficina" || palette.id === "softfire-claro";

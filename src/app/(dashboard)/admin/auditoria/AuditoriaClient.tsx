@@ -36,6 +36,7 @@ const ACTION_LABELS: Record<AuditActionType, { label: string; badgeClass: string
   DELETE: { label: "Eliminación", badgeClass: "bg-rose-500/10 text-rose-600 border-rose-500/20" },
   LOGIN_SUCCESS: { label: "Login Exitoso", badgeClass: "bg-teal-500/10 text-teal-600 border-teal-500/20" },
   LOGIN_FAILED: { label: "Login Fallido", badgeClass: "bg-amber-500/10 text-amber-600 border-amber-500/20" },
+  LOGOUT: { label: "Cierre de Sesión", badgeClass: "bg-slate-500/10 text-slate-700 border-slate-500/20" },
   SECURITY_ALERT: { label: "Alerta de Seguridad", badgeClass: "bg-red-500/10 text-red-600 border-red-500/20" },
   EXPORT_DATA: { label: "Exportación", badgeClass: "bg-indigo-500/10 text-indigo-600 border-indigo-500/20" },
   STOCK_ADJUSTMENT: { label: "Ajuste de Stock", badgeClass: "bg-orange-500/10 text-orange-600 border-orange-500/20" },
@@ -69,6 +70,7 @@ export function AuditoriaClient({ initialLogs, currentUserRole }: AuditoriaClien
   const [selectedAction, setSelectedAction] = useState<string>("all")
   const [selectedSeverity, setSelectedSeverity] = useState<string>("all")
   const [selectedLog, setSelectedLog] = useState<AuditLogEntry | null>(null)
+  const [pendingMigration, setPendingMigration] = useState(false)
 
   // Rol activo sincronizado con el simulador y eventos globales
   const [activeRole, setActiveRole] = useState<string>(currentUserRole || store.getCurrentRole())
@@ -77,6 +79,7 @@ export function AuditoriaClient({ initialLogs, currentUserRole }: AuditoriaClien
     // Sincronizar con la base de datos inmutable de forma asíncrona
     AuditLogger.fetchFromServer().then((serverLogs) => {
       setLogs(serverLogs)
+      setPendingMigration(AuditLogger.pendingMigration)
     })
 
     const handleRoleUpdate = (e: any) => {
@@ -167,6 +170,18 @@ export function AuditoriaClient({ initialLogs, currentUserRole }: AuditoriaClien
 
   return (
     <div className="space-y-6">
+      {pendingMigration && (
+        <div className="bg-amber-50 border border-amber-300 text-amber-900 rounded-xl p-4 text-xs flex items-start gap-3">
+          <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
+          <div>
+            <p className="font-bold text-sm">Auditoría centralizada pendiente en Supabase</p>
+            <p className="mt-1">
+              La tabla <code className="font-mono font-semibold">public.system_audit_logs</code> aún no existe en Supabase.
+              Mientras no se cree, cada equipo solo muestra los registros locales de su propio navegador y no los accesos ni actividades de otros usuarios.
+            </p>
+          </div>
+        </div>
+      )}
       {/* KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {/* Total Events */}
@@ -299,6 +314,7 @@ export function AuditoriaClient({ initialLogs, currentUserRole }: AuditoriaClien
               <option value="UPDATE">Modificación (UPDATE)</option>
               <option value="DELETE">Eliminación (DELETE)</option>
               <option value="LOGIN_SUCCESS">Login Exitoso</option>
+              <option value="LOGOUT">Cierre de Sesión (LOGOUT)</option>
               <option value="SECURITY_ALERT">Alerta de Seguridad</option>
               <option value="STOCK_ADJUSTMENT">Ajuste de Stock</option>
               <option value="ROLE_CHANGE">Cambio de Rol</option>

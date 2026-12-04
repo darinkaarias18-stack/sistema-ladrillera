@@ -2,6 +2,19 @@ import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { requireAuthenticatedSession, requireRoles } from "@/lib/auth-guard";
 
+const ALLOWED_AUDIT_ACTIONS = new Set([
+  "CREATE",
+  "UPDATE",
+  "DELETE",
+  "LOGIN_SUCCESS",
+  "LOGIN_FAILED",
+  "LOGOUT",
+  "SECURITY_ALERT",
+  "EXPORT_DATA",
+  "STOCK_ADJUSTMENT",
+  "ROLE_CHANGE",
+]);
+
 function getAdminClient() {
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || "";
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY || "";
@@ -36,7 +49,7 @@ export async function GET() {
       .limit(500);
 
     if (error) {
-      if (error.message?.includes("does not exist") || error.code === "42P01") {
+      if (error.message?.includes("does not exist") || error.code === "42P01" || error.code === "PGRST205") {
         return NextResponse.json({ success: true, logs: [], pending_migration: true });
       }
       return NextResponse.json({ success: false, error: error.message }, { status: 500 });
@@ -82,6 +95,13 @@ export async function POST(request: Request) {
       );
     }
 
+    if (!ALLOWED_AUDIT_ACTIONS.has(action)) {
+      return NextResponse.json(
+        { success: false, error: `Acción de auditoría no válida: ${action}` },
+        { status: 400 }
+      );
+    }
+
     const admin = getAdminClient();
     const ipAddress = extractClientIp(request);
 
@@ -106,7 +126,7 @@ export async function POST(request: Request) {
       .single();
 
     if (error) {
-      if (error.message?.includes("does not exist") || error.code === "42P01") {
+      if (error.message?.includes("does not exist") || error.code === "42P01" || error.code === "PGRST205") {
         return NextResponse.json({ success: true, log: null, pending_migration: true });
       }
       return NextResponse.json({ success: false, error: error.message }, { status: 500 });

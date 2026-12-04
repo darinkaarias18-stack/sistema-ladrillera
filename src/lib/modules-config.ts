@@ -59,12 +59,6 @@ export const SYSTEM_MODULES: SystemModuleGroup[] = [
     name: "Libro de Compra y Venta",
     href: "/caja",
     description: "Arqueo de caja, ventas en efectivo y compras de insumos"
-  },
-  {
-    id: "plantillas_erp",
-    name: "Plantillas ERP",
-    href: "/plantillas-erp",
-    description: "Formatos y plantillas imprimibles compatibles con Windows 7"
   }
 ];
 
@@ -87,16 +81,14 @@ export const DEFAULT_ROLE_MODULES: Record<UserRole, string[]> = {
     "/ventas/clientes",
     "/ventas/pedidos",
     "/entregas",
-    "/caja",
-    "/plantillas-erp"
+    "/caja"
   ],
   entrega_recepcion: [
     "/",
     "/inventario",
     "/ventas/clientes",
     "/ventas/pedidos",
-    "/entregas",
-    "/plantillas-erp"
+    "/entregas"
   ],
   ing_produccion: [
     "/",
@@ -105,22 +97,19 @@ export const DEFAULT_ROLE_MODULES: Record<UserRole, string[]> = {
     "/produccion",
     "/produccion/hornos",
     "/inventario",
-    "/produccion/catalogo",
-    "/plantillas-erp"
+    "/produccion/catalogo"
   ],
   produccion: [
     "/",
     "/produccion",
     "/produccion/hornos",
-    "/inventario",
-    "/plantillas-erp"
+    "/inventario"
   ],
   ventas: [
     "/",
     "/ventas/clientes",
     "/ventas/pedidos",
     "/entregas",
-    "/caja",
-    "/plantillas-erp"
+    "/caja"
   ]
 };

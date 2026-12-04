@@ -442,24 +442,65 @@ export default function ProduccionPage() {
 
         {/* Resumen de Producción por Horno (Horno 1, Horno 2) + Total */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          {totalProductionByHorno.map((item) => (
-            <div key={item.horno} className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs flex items-center justify-between">
-              <div>
-                <span className="text-[11px] font-bold text-slate-500 block uppercase tracking-tight">{item.horno}</span>
-                <span className="text-lg font-mono font-bold text-slate-900">{item.quantity.toLocaleString()} <span className="text-[10px] font-normal text-slate-500">unid.</span></span>
+          {totalProductionByHorno.map((item, idx) => {
+            const hornoPalette =
+              idx === 0 || item.horno.includes("1")
+                ? { text: "#B45309", iconBg: "#FEF3C7", iconBorder: "#F59E0B" }
+                : idx === 1 || item.horno.includes("2")
+                  ? { text: "#0369A1", iconBg: "#E0F2FE", iconBorder: "#0284C7" }
+                  : { text: "#6D28D9", iconBg: "#EDE9FE", iconBorder: "#8B5CF6" };
+
+            return (
+              <div key={item.horno} className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs flex items-center justify-between">
+                <div>
+                  <span
+                    className="text-[11px] font-bold block uppercase tracking-tight"
+                    style={{ color: hornoPalette.text }}
+                  >
+                    {item.horno}
+                  </span>
+                  <span className="text-lg font-mono font-bold text-slate-900">
+                    {item.quantity.toLocaleString()}{" "}
+                    <span className="text-[10px] font-normal text-slate-500">unid.</span>
+                  </span>
+                </div>
+                <div
+                  className="w-9 h-9 rounded-lg flex items-center justify-center"
+                  style={{
+                    backgroundColor: hornoPalette.iconBg,
+                    border: `1px solid ${hornoPalette.iconBorder}`,
+                    color: hornoPalette.text,
+                  }}
+                >
+                  <Flame className="w-5 h-5" />
+                </div>
               </div>
-              <div className="w-9 h-9 rounded-lg bg-orange-50 border border-orange-100 flex items-center justify-center text-orange-600">
-                <Flame className="w-5 h-5" />
-              </div>
-            </div>
-          ))}
+            );
+          })}
           
-          <div className="bg-orange-50/80 p-4 rounded-xl border border-orange-200 shadow-xs flex items-center justify-between">
+          <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs flex items-center justify-between">
             <div>
-              <span className="text-[11px] font-black text-orange-800 block uppercase tracking-tight">Total Vaciado</span>
-              <span className="text-lg font-mono font-black text-orange-950">{grandTotalProduction.toLocaleString()} <span className="text-[10px] font-bold text-orange-800">unid.</span></span>
+              <span
+                className="text-[11px] font-black block uppercase tracking-tight"
+                style={{ color: "#15803D" }}
+              >
+                Total Vaciado
+              </span>
+              <span className="text-lg font-mono font-black text-slate-900">
+                {grandTotalProduction.toLocaleString()}{" "}
+                <span className="text-[10px] font-bold" style={{ color: "#15803D" }}>
+                  unid.
+                </span>
+              </span>
             </div>
-            <div className="w-9 h-9 rounded-lg bg-orange-500 flex items-center justify-center text-white shadow-md shadow-orange-500/30">
+            <div
+              className="w-9 h-9 rounded-lg flex items-center justify-center"
+              style={{
+                backgroundColor: "#DCFCE7",
+                border: "1px solid #86EFAC",
+                color: "#15803D",
+              }}
+            >
               <Layers className="w-5 h-5" />
             </div>
           </div>

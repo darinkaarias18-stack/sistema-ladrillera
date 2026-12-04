@@ -131,7 +131,7 @@ create table if not exists public.system_audit_logs (
   user_email text not null,
   user_role text not null,
   action text not null check (action in (
-    'CREATE', 'UPDATE', 'DELETE', 'LOGIN_SUCCESS', 'LOGIN_FAILED',
+    'CREATE', 'UPDATE', 'DELETE', 'LOGIN_SUCCESS', 'LOGIN_FAILED', 'LOGOUT',
     'SECURITY_ALERT', 'EXPORT_DATA', 'STOCK_ADJUSTMENT', 'ROLE_CHANGE'
   )),
   severity text not null check (severity in ('low', 'medium', 'high', 'critical')),
