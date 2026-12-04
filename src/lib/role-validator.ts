@@ -204,13 +204,14 @@ export function canAccessRoute(
 /**
  * REGLA ESTRICTA DE PERMISOS DE EDICIÓN Y ELIMINACIÓN:
  * - SuperAdmin y Admin: Tienen plenas facultades para EDITAR y ELIMINAR registros en los módulos.
- * - Otros Roles (cajero, ventas, produccion, ing_produccion, entrega_recepcion, etc.):
+ * - Cajero/Cajera: tiene permiso para EDITAR registros.
+ * - Otros Roles (ventas, produccion, ing_produccion, entrega_recepcion, etc.):
  *   NO tienen permisos para editar ni eliminar en ningún módulo.
  */
 export function canEditOrDelete(role?: UserRole | string | null): boolean {
   if (!role) return false;
   const normalized = role.toLowerCase();
-  return normalized === "superadmin" || normalized === "admin";
+  return normalized === "superadmin" || normalized === "admin" || normalized === "cajero";
 }
 
 /**

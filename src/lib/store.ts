@@ -2295,6 +2295,33 @@ class MemoryStore {
     return newEntry;
   }
 
+  updateCashLedgerEntry(
+    entryId: string,
+    updates: Partial<Omit<CashLedgerEntry, "id" | "created_at">>
+  ): CashLedgerEntry | null {
+    const idx = this.cashLedger.findIndex((e) => e.id === entryId);
+    if (idx === -1) return null;
+    const previous = this.cashLedger[idx];
+    const updated: CashLedgerEntry = { ...previous, ...updates };
+    this.cashLedger[idx] = updated;
+
+    supabaseSync.pushChange("cash_ledger", "update", updated, entryId);
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new CustomEvent("erp_cash_updated"));
+    }
+
+    AuditLogger.log({
+      action: "UPDATE",
+      severity: "medium",
+      module: "caja",
+      entity_id: entryId,
+      description: `Movimiento de caja EDITADO [${updated.category.toUpperCase()}]: Bs ${updated.amount.toLocaleString()} — ${updated.description}`,
+      details: { before: previous, after: updated },
+    });
+
+    return updated;
+  }
+
   voidCashLedgerEntry(entryId: string, skipSync = false): boolean {
     const idx = this.cashLedger.findIndex((e) => e.id === entryId);
     if (idx === -1) return false;

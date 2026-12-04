@@ -1,8 +1,10 @@
-"use client";
+﻿"use client";
 
 import { Header } from "@/components/layout/header";
 import { store } from "@/lib/store";
 import { supabaseSync } from "@/lib/supabase-sync";
+import { canEditOrDelete } from "@/lib/role-validator";
+import { getCurrentUserSession } from "@/actions/auth";
 import { CashLedgerEntry, CashCategory, CashAccountType } from "@/types/database.types";
 import { useEffect, useState, useMemo } from "react";
 import {
@@ -27,6 +29,7 @@ import {
   Wrench,
   ArrowLeft,
   Trash2,
+  Pencil,
 } from "lucide-react";
 
 export type MovementGroupKey =
@@ -206,10 +209,24 @@ export default function CajaPage() {
   const [beneficiary, setBeneficiary] = useState("");
   const [description, setDescription] = useState("");
 
+  const [editingEntryId, setEditingEntryId] = useState<string | null>(null);
+  const [currentUserRole, setCurrentUserRole] = useState<string>("");
+  const allowEdit = canEditOrDelete(currentUserRole);
+
   const loadData = () => {
     setEntries(store.getCashLedger());
     setRunningBalance(store.getCashRunningBalance());
   };
+
+  useEffect(() => {
+    getCurrentUserSession()
+      .then((session) => setCurrentUserRole(session?.role || store.getCurrentRole()))
+      .catch(() => setCurrentUserRole(store.getCurrentRole()));
+    const handleRoleChanged = (e: Event) =>
+      setCurrentUserRole((e as CustomEvent).detail || store.getCurrentRole());
+    window.addEventListener("erp_role_changed", handleRoleChanged);
+    return () => window.removeEventListener("erp_role_changed", handleRoleChanged);
+  }, []);
 
   useEffect(() => {
     queueMicrotask(loadData);
@@ -235,6 +252,26 @@ export default function CajaPage() {
     if (!description.trim() || !Number.isFinite(numericAmount) || numericAmount <= 0) return;
 
     const finalAmount = type === "ingreso" ? numericAmount : -numericAmount;
+    if (editingEntryId) {
+      if (!allowEdit) return;
+      store.updateCashLedgerEntry(editingEntryId, {
+        movement_date: date,
+        description: description.trim(),
+        amount: finalAmount,
+        category,
+        account_type: accountType,
+        receipt_number: receiptNumber.trim() || undefined,
+        beneficiary: beneficiary.trim() || undefined,
+      });
+      setEditingEntryId(null);
+      setIsModalOpen(false);
+      setDescription("");
+      setReceiptNumber("");
+      setBeneficiary("");
+      setAmount("500");
+      loadData();
+      return;
+    }
     store.addCashLedgerEntry({
       movement_date: date,
       description: description.trim(),
@@ -251,6 +288,20 @@ export default function CajaPage() {
     setBeneficiary("");
     setAmount("500");
     loadData();
+  };
+
+  const handleEditEntry = (entry: CashLedgerEntry) => {
+    if (!allowEdit) return;
+    setEditingEntryId(entry.id);
+    setType(entry.amount >= 0 ? "ingreso" : "egreso");
+    setCategory(entry.category);
+    setAccountType(resolveAccountType(entry));
+    setDate(entry.movement_date);
+    setAmount(String(Math.abs(entry.amount)));
+    setReceiptNumber(entry.receipt_number || "");
+    setBeneficiary(entry.beneficiary || "");
+    setDescription(entry.description || "");
+    setIsModalOpen(true);
   };
 
   const handleVoidEntry = async (entry: CashLedgerEntry) => {
@@ -492,7 +543,7 @@ export default function CajaPage() {
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-4 rounded-xl border border-slate-200 shadow-xs">
             <button
               type="button"
-              onClick={() => setIsModalOpen(false)}
+              onClick={() => { setIsModalOpen(false); setEditingEntryId(null); }}
               className="inline-flex items-center gap-2 text-xs font-bold text-slate-700 hover:text-slate-950 bg-slate-100 hover:bg-slate-200 px-3.5 py-2 rounded-lg transition w-fit"
             >
               <ArrowLeft className="w-4 h-4" />
@@ -692,7 +743,7 @@ export default function CajaPage() {
               <div className="pt-4 border-t border-slate-100 flex items-center justify-end gap-3">
                 <button
                   type="button"
-                  onClick={() => setIsModalOpen(false)}
+                  onClick={() => { setIsModalOpen(false); setEditingEntryId(null); }}
                   className="px-5 py-2.5 text-xs font-semibold text-slate-600 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 rounded-xl transition"
                 >
                   Cancelar
@@ -837,7 +888,7 @@ export default function CajaPage() {
 
             <button
               type="button"
-              onClick={() => setIsModalOpen(true)}
+              onClick={() => { setEditingEntryId(null); setIsModalOpen(true); }}
               className="flex items-center justify-center space-x-2 bg-gradient-to-r from-orange-600 to-amber-600 hover:from-orange-500 hover:to-amber-500 text-white px-5 py-3.5 rounded-xl font-bold text-sm shadow-md transition-all hover:scale-[1.02] active:scale-[0.98] whitespace-nowrap"
             >
               <Plus className="w-4 h-4 stroke-[2.5]" />
@@ -1146,6 +1197,16 @@ export default function CajaPage() {
                             >
                               <Eye className="w-3.5 h-3.5" />
                             </button>
+                            {allowEdit && (
+                              <button
+                                type="button"
+                                onClick={() => handleEditEntry(item)}
+                                title="Editar Movimiento"
+                                className="p-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 transition"
+                              >
+                                <Pencil className="w-3.5 h-3.5" />
+                              </button>
+                            )}
                             <button
                               type="button"
                               onClick={() => handleVoidEntry(item)}
