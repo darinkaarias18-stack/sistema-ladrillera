@@ -321,7 +321,16 @@ export default function CajaPage() {
 
   // 1. Saldo acumulado cronológico (ASC) sobre TODO el historial para que el saldo por fila sea exacto
   const entriesWithBalanceDesc = useMemo(() => {
-    const asc = [...entries].sort((a, b) => {
+    // Los registros de "saldo anterior" son el saldo de apertura: siempre van primero
+    const isOpening = (e: CashLedgerEntry) =>
+      (e.description || "").trim().toLowerCase().startsWith("saldo ant");
+    const openingEntry = entries.find(isOpening);
+    const effectiveEntries = openingEntry
+      ? entries.filter((e) => isOpening(e) || e.movement_date >= openingEntry.movement_date)
+      : entries;
+    const asc = [...effectiveEntries].sort((a, b) => {
+      const openingCompare = Number(isOpening(b)) - Number(isOpening(a));
+      if (openingCompare !== 0) return openingCompare;
       const dateCompare = a.movement_date.localeCompare(b.movement_date);
       if (dateCompare !== 0) return dateCompare;
       return (a.created_at || "").localeCompare(b.created_at || "");
