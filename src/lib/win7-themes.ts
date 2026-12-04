@@ -20,6 +20,7 @@ export interface Win7Palette {
 }
 
 export const WIN7_THEME_STORAGE_KEY = "erp_win7_theme";
+export const DEFAULT_WIN7_THEME: Win7PaletteId = "softfire-claro";
 
 export const WIN7_PALETTES: Win7Palette[] = [
   {
@@ -73,9 +74,9 @@ export function isValidWin7PaletteId(value: string | null): value is Win7Palette
 }
 
 export function getStoredWin7Theme(): Win7PaletteId {
-  if (typeof window === "undefined") return "terracota";
+  if (typeof window === "undefined") return DEFAULT_WIN7_THEME;
   const stored = localStorage.getItem(WIN7_THEME_STORAGE_KEY);
-  return isValidWin7PaletteId(stored) ? stored : "terracota";
+  return isValidWin7PaletteId(stored) ? stored : DEFAULT_WIN7_THEME;
 }
 
 export function applyWin7Theme(paletteId: Win7PaletteId): void {

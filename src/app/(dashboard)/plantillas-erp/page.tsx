@@ -21,7 +21,7 @@ import {
 
 export default function PlantillasErpPage() {
   const router = useRouter();
-  const [selectedPalette, setSelectedPalette] = useState<Win7PaletteId>("terracota");
+  const [selectedPalette, setSelectedPalette] = useState<Win7PaletteId>("softfire-claro");
   const [authorized, setAuthorized] = useState<boolean>(false);
 
   useEffect(() => {

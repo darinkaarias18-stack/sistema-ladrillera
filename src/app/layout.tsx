@@ -24,7 +24,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="es" className={`${inter.variable} h-full antialiased`}>
+    <html lang="es" data-erp-theme="softfire-claro" className={`${inter.variable} h-full antialiased`}>
       <body className="min-h-full bg-slate-50 text-slate-900 font-sans">
         <Win7ThemeProvider />
         {children}
