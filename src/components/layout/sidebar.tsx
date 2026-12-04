@@ -22,7 +22,8 @@ import {
   Truck,
   Warehouse,
   FlameKindling,
-  MessageSquareText
+  MessageSquareText,
+  LayoutTemplate
 } from "lucide-react";
 import { UserRole } from "@/types/database.types";
 import { useState, useEffect } from "react";
@@ -134,6 +135,12 @@ const NAV_ITEMS: NavItem[] = [
     href: "/caja",
     icon: Wallet,
     allowedRoles: ["superadmin", "admin", "cajero", "ventas"],
+  },
+  {
+    name: "Plantillas ERP",
+    href: "/plantillas-erp",
+    icon: LayoutTemplate,
+    allowedRoles: ["superadmin", "admin", "cajero", "entrega_recepcion", "ing_produccion", "produccion", "ventas"],
   },
   {
     name: "Gestión de Usuarios",

@@ -1,6 +1,7 @@
 "use client";
 
 import { Header } from "@/components/layout/header";
+import { PageHeroBanner } from "@/components/layout/PageHeroBanner";
 import { store } from "@/lib/store";
 import { Employee, EmployeeAttendance, AttendanceStatus } from "@/types/database.types";
 import { useEffect, useState } from "react";
@@ -147,6 +148,13 @@ export default function AsistenciaPage() {
       <Header title="Registro de Asistencia Diaria" />
 
       <div className="p-6 space-y-6">
+        <PageHeroBanner
+          badge="Control de Personal"
+          badgeIcon={<Calendar className="w-3.5 h-3.5" />}
+          title="Asistencia"
+          description="Registro diario de asistencia, atrasos, faltas y permisos del personal activo en planta."
+        />
+
         {/* Barra superior de controles */}
         <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-4 flex flex-col md:flex-row gap-4 justify-between items-center">
           <div className="flex items-center space-x-4 w-full md:w-auto">

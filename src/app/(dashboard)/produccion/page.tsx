@@ -1,6 +1,7 @@
 "use client";
 
 import { Header } from "@/components/layout/header";
+import { PageHeroBanner } from "@/components/layout/PageHeroBanner";
 import { store } from "@/lib/store";
 import { ProductionBatch, BrickType, Employee } from "@/types/database.types";
 import React, { useEffect, useState, useRef, Fragment } from "react";
@@ -408,33 +409,36 @@ export default function ProduccionPage() {
 
       <div className={isBatchModalOpen || isPrintModalOpen ? "hidden" : "p-6 space-y-6 print:hidden"}>
         {/* Bar de Acciones */}
-        <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 bg-white p-4 rounded-xl border border-slate-200 shadow-xs">
-          <div>
-            <h3 className="font-bold text-slate-800 text-base">Control de Moldeo & Vaciado en Planta</h3>
-            <p className="text-xs text-slate-500">
+        <PageHeroBanner
+          badge="Moldeo & Vaciado"
+          badgeIcon={<Factory className="w-3.5 h-3.5" />}
+          title="Control de Moldeo & Vaciado en Planta"
+          description={
+            <>
               Ingreso rápido de la producción diaria completa por <strong>Horno</strong>, <strong>Día</strong>,{" "}
               <strong>Insumos</strong> y <strong>Todos los Ladrillos</strong>.
-            </p>
-          </div>
+            </>
+          }
+          actions={
+            <>
+              <button
+                onClick={() => setIsPrintModalOpen(true)}
+                className="flex items-center space-x-2 bg-slate-800 hover:bg-slate-900 text-white px-4 py-2.5 rounded-xl font-semibold text-xs transition shadow-xs cursor-pointer"
+              >
+                <Printer className="w-4 h-4 text-orange-400" />
+                <span>Imprimir Hoja de Control Físico</span>
+              </button>
 
-          <div className="flex flex-wrap items-center gap-2.5">
-            <button
-              onClick={() => setIsPrintModalOpen(true)}
-              className="flex items-center space-x-2 bg-slate-800 hover:bg-slate-900 text-white px-3.5 py-2 rounded-lg font-semibold text-xs transition shadow-xs cursor-pointer"
-            >
-              <Printer className="w-4 h-4 text-orange-400" />
-              <span>Imprimir Hoja de Control Físico</span>
-            </button>
-
-            <button
-              onClick={handleOpenBatchModal}
-              className="flex items-center space-x-2 bg-orange-600 hover:bg-orange-500 text-white px-4 py-2 rounded-lg font-semibold text-xs shadow-sm transition cursor-pointer"
-            >
-              <Plus className="w-4 h-4" />
-              <span>Registrar Producción Diaria</span>
-            </button>
-          </div>
-        </div>
+              <button
+                onClick={handleOpenBatchModal}
+                className="inline-flex items-center space-x-2 bg-white text-orange-700 hover:bg-orange-50 font-bold px-5 py-2.5 rounded-xl shadow-md transition-all transform active:scale-95 cursor-pointer"
+              >
+                <Plus className="w-5 h-5" />
+                <span>Registrar Producción Diaria</span>
+              </button>
+            </>
+          }
+        />
 
         {/* Resumen de Producción por Horno (Horno 1, Horno 2) + Total */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">

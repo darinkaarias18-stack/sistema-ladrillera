@@ -1,6 +1,7 @@
 "use client";
 
 import { Header } from "@/components/layout/header";
+import { PageHeroBanner } from "@/components/layout/PageHeroBanner";
 import { DataTableToolbar } from "@/components/data-table/data-table-toolbar";
 import { DataTablePagination } from "@/components/data-table/data-table-pagination";
 import { store } from "@/lib/store";
@@ -594,34 +595,34 @@ export default function PedidosPage() {
 
       {!isModalOpen ? (
       <div className="p-6 space-y-6">
-        <div className="bg-gradient-to-r from-orange-900 to-slate-900 text-white rounded-xl p-5 shadow-sm flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-          <div>
-            <h3 className="font-bold text-lg text-orange-200">Pedidos y Reservas</h3>
-            <p className="text-xs text-slate-300 mt-1 max-w-2xl">
-              Registra pedidos con stock inmediato en bodega o contra producción (preventa). Los pedidos contra producción se habilitan automáticamente al registrar el Deshorne.
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-3">
-            <div className={`px-3.5 py-2 rounded-lg border text-xs flex items-center gap-2 ${
-              kpiMetrics.porProducirUnits > 0
-                ? "bg-amber-500/20 border-amber-400/60 text-amber-100"
-                : "bg-slate-800/70 border-slate-700 text-slate-300"
-            }`}>
-              <Flame className={`w-4 h-4 ${kpiMetrics.porProducirUnits > 0 ? "text-amber-300" : "text-slate-400"}`} />
-              <div>
-                <div className="text-[10px] uppercase tracking-wider opacity-80">Unid. Comprometidas por Producir</div>
-                <div className="font-bold text-sm">{kpiMetrics.porProducirUnits.toLocaleString("es-BO")} un. ({kpiMetrics.porProducirCount} ped.)</div>
+        <PageHeroBanner
+          badge="Ventas & Preventa"
+          badgeIcon={<PackageOpen className="w-3.5 h-3.5" />}
+          title="Pedidos y Reservas"
+          description="Registra pedidos con stock inmediato en bodega o contra producción (preventa). Los pedidos contra producción se habilitan automáticamente al registrar el Deshorne."
+          actions={
+            <>
+              <div className={`px-3.5 py-2 rounded-xl border text-xs flex items-center gap-2 ${
+                kpiMetrics.porProducirUnits > 0
+                  ? "bg-amber-500/20 border-amber-400/60 text-amber-100"
+                  : "bg-slate-800/70 border-slate-700 text-slate-300"
+              }`}>
+                <Flame className={`w-4 h-4 ${kpiMetrics.porProducirUnits > 0 ? "text-amber-300" : "text-slate-400"}`} />
+                <div>
+                  <div className="text-[10px] uppercase tracking-wider opacity-80">Unid. Comprometidas por Producir</div>
+                  <div className="font-bold text-sm">{kpiMetrics.porProducirUnits.toLocaleString("es-BO")} un. ({kpiMetrics.porProducirCount} ped.)</div>
+                </div>
               </div>
-            </div>
-            <button
-              onClick={() => setIsModalOpen(true)}
-              className="flex items-center space-x-2 bg-orange-600 hover:bg-orange-500 text-white px-4 py-2.5 rounded-lg font-semibold text-sm transition shadow-md whitespace-nowrap cursor-pointer"
-            >
-              <Plus className="w-4 h-4" />
-              <span>Registrar Pedido</span>
-            </button>
-          </div>
-        </div>
+              <button
+                onClick={() => setIsModalOpen(true)}
+                className="inline-flex items-center space-x-2 bg-white text-orange-700 hover:bg-orange-50 font-bold px-5 py-2.5 rounded-xl shadow-md transition-all transform active:scale-95 whitespace-nowrap cursor-pointer"
+              >
+                <Plus className="w-5 h-5" />
+                <span>Registrar Pedido</span>
+              </button>
+            </>
+          }
+        />
 
         {/* Tabla Toolbar & Contenido */}
         <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">

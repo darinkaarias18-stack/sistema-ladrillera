@@ -1,6 +1,7 @@
 "use client";
 
 import { Header } from "@/components/layout/header";
+import { PageHeroBanner } from "@/components/layout/PageHeroBanner";
 import { DataTableToolbar } from "@/components/data-table/data-table-toolbar";
 import { DataTablePagination } from "@/components/data-table/data-table-pagination";
 import { store } from "@/lib/store";
@@ -202,22 +203,26 @@ export default function EmpleadosPage() {
         {!isModalOpen ? (
           <>
         {/* Banner informativo de modalidades */}
-        <div className="bg-gradient-to-r from-orange-900 to-slate-900 text-white rounded-xl p-5 shadow-sm flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-          <div>
-            <h3 className="font-bold text-lg text-orange-200">Modalidades de Trabajo en Fábrica</h3>
-            <p className="text-xs text-slate-300 mt-1 max-w-2xl">
-              El personal a <span className="text-orange-400 font-bold">DESTAJO</span> (ej: Maestros Moldeadores) liquida su planilla semanalmente según los ladrillos producidos. El personal <span className="text-orange-400 font-bold">FIJO</span> cobra según Haber Básico mensual + bonos.
-            </p>
-          </div>
-          <button
-            id="btn-registrar-empleado"
-            onClick={() => setIsModalOpen(true)}
-            className="flex items-center space-x-2 bg-orange-600 hover:bg-orange-500 text-white px-4 py-2.5 rounded-lg font-semibold text-sm transition shadow-md whitespace-nowrap cursor-pointer"
-          >
-            <Plus className="w-4 h-4" />
-            <span>Registrar Empleado</span>
-          </button>
-        </div>
+        <PageHeroBanner
+          badge="Modalidades de Contratación"
+          badgeIcon={<UserCheck className="w-3.5 h-3.5" />}
+          title="Modalidades de Trabajo en Fábrica"
+          description={
+            <>
+              El personal a <span className="font-bold">DESTAJO</span> (ej: Maestros Moldeadores) liquida su planilla semanalmente según los ladrillos producidos. El personal <span className="font-bold">FIJO</span> cobra según Haber Básico mensual + bonos.
+            </>
+          }
+          actions={
+            <button
+              id="btn-registrar-empleado"
+              onClick={() => setIsModalOpen(true)}
+              className="inline-flex items-center space-x-2 bg-white text-orange-700 hover:bg-orange-50 font-bold px-5 py-2.5 rounded-xl shadow-md transition-all transform active:scale-95 whitespace-nowrap cursor-pointer"
+            >
+              <Plus className="w-5 h-5" />
+              <span>Registrar Empleado</span>
+            </button>
+          }
+        />
 
         {/* Tabla Toolbar & Contenido */}
         <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Inter } from "next/font/google";
 import "./globals.css";
+import { Win7ThemeProvider } from "@/components/theme/Win7ThemeProvider";
 
 const inter = Inter({
   subsets: ["latin"],
@@ -24,7 +25,10 @@ export default function RootLayout({
 }) {
   return (
     <html lang="es" className={`${inter.variable} h-full antialiased`}>
-      <body className="min-h-full bg-slate-50 text-slate-900 font-sans">{children}</body>
+      <body className="min-h-full bg-slate-50 text-slate-900 font-sans">
+        <Win7ThemeProvider />
+        {children}
+      </body>
     </html>
   );
 }

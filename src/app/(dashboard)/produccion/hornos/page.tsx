@@ -1,6 +1,7 @@
 "use client";
 
 import { Header } from "@/components/layout/header";
+import { PageHeroBanner } from "@/components/layout/PageHeroBanner";
 import { store } from "@/lib/store";
 import { HornoCycle, HornoCycleItem, HornoStatus, BrickType, Employee, InventoryStock } from "@/types/database.types";
 import { getTodayDateString } from "@/lib/dates";
@@ -407,34 +408,21 @@ export default function HornosPage() {
 
       <div className={isIngresoModalOpen ? "hidden" : "p-6 space-y-6 max-w-7xl mx-auto w-full"}>
         {/* Banner Superior con Acciones Principales y Métricas */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-gradient-to-r from-orange-600 via-amber-600 to-amber-700 p-6 rounded-2xl text-white shadow-lg relative overflow-hidden">
-          <div className="absolute -right-10 -bottom-10 opacity-10 pointer-events-none">
-            <FlameKindling className="w-64 h-64" />
-          </div>
-
-          <div className="relative z-10 space-y-1">
-            <div className="inline-flex items-center space-x-2 bg-white/20 backdrop-blur-xs px-3 py-1 rounded-full text-xs font-semibold uppercase tracking-wider">
-              <Flame className="w-3.5 h-3.5 text-amber-200" />
-              <span>Gestión Térmica & Control de Cocción</span>
-            </div>
-            <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight">
-              Ingreso & Salida de Hornos (Quema y Deshorne)
-            </h1>
-            <p className="text-amber-100 text-sm max-w-2xl">
-              Monitorea en tiempo real el ciclo de enhorne (carga de ladrillo verde), proceso de quema, curvas de temperatura, enfriamiento y deshorne con clasificación de primera, segunda y merma.
-            </p>
-          </div>
-
-          <div className="relative z-10 flex flex-wrap items-center gap-3">
+        <PageHeroBanner
+          badge="Gestión Térmica & Control de Cocción"
+          badgeIcon={<Flame className="w-3.5 h-3.5" />}
+          title="Ingreso & Salida de Hornos (Quema y Deshorne)"
+          description="Monitorea en tiempo real el ciclo de enhorne (carga de ladrillo verde), proceso de quema, curvas de temperatura, enfriamiento y deshorne con clasificación de primera, segunda y merma."
+          actions={
             <button
               onClick={() => handleOpenIngreso()}
-              className="inline-flex items-center space-x-2 bg-white text-orange-700 hover:bg-orange-50 font-bold px-5 py-2.5 rounded-xl shadow-md transition-all transform active:scale-95"
+              className="inline-flex items-center space-x-2 bg-white text-orange-700 hover:bg-orange-50 font-bold px-5 py-2.5 rounded-xl shadow-md transition-all transform active:scale-95 cursor-pointer"
             >
               <Plus className="w-5 h-5" />
               <span>Registrar Ingreso (Enhorne)</span>
             </button>
-          </div>
-        </div>
+          }
+        />
 
         {/* 4 Métricas Clave */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">

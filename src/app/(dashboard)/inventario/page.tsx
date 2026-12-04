@@ -1,6 +1,7 @@
 ﻿"use client";
 
 import { Header } from "@/components/layout/header";
+import { PageHeroBanner } from "@/components/layout/PageHeroBanner";
 import { store } from "@/lib/store";
 import { AuditLogger } from "@/lib/audit-logger";
 import {
@@ -410,42 +411,39 @@ export default function InventarioPage() {
 
       <div className={(isSuperAdmin && isModalOpen) || isPrintModalOpen ? "hidden" : "p-4 sm:p-6 space-y-5 max-w-7xl mx-auto w-full print:hidden"}>
         {/* Banner de Introducción & Acciones */}
-        <div className="bg-slate-900 text-white rounded-2xl p-6 shadow-xl relative overflow-hidden flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div className="z-10 space-y-1 max-w-2xl">
-            <div className="inline-flex items-center space-x-2 bg-orange-500/20 text-orange-400 px-3 py-1 rounded-full text-xs font-medium border border-orange-500/30">
-              <PackageCheck className="w-4 h-4" />
-              <span>Balance Diario Actualizado</span>
-            </div>
-            <h2 className="text-xl font-semibold text-white tracking-tight">
-              Registro Kardex de Producción e Inventario
-            </h2>
-            <p className="text-xs text-slate-300">
+        <PageHeroBanner
+          badge="Balance Diario Actualizado"
+          badgeIcon={<PackageCheck className="w-3.5 h-3.5" />}
+          title="Registro Kardex de Producción e Inventario"
+          description={
+            <>
               Consulte el <strong className="font-semibold">stock que había antes de cada fecha</strong>, la <strong className="font-semibold">producción vaciada ese día</strong> y el <strong className="font-semibold">inventario final con el stock actualizado</strong>.
-            </p>
-          </div>
-
-          <div className="z-10 flex items-center space-x-3">
-            <button
-              onClick={handlePrintReport}
-              className="flex items-center space-x-2 bg-slate-800 hover:bg-slate-700 text-slate-200 px-4 py-2.5 rounded-xl font-medium text-xs border border-slate-700 transition"
-            >
-              <Printer className="w-4 h-4 text-orange-400" />
-              <span>Imprimir Kardex</span>
-            </button>
-            {isSuperAdmin && (
+            </>
+          }
+          actions={
+            <>
               <button
-                onClick={() => {
-                  setModalError(null);
-                  setIsModalOpen(true);
-                }}
-                className="flex items-center space-x-2 bg-orange-600 hover:bg-orange-500 text-white px-4 py-2.5 rounded-xl font-medium text-xs shadow-lg shadow-orange-950/50 transition cursor-pointer"
+                onClick={handlePrintReport}
+                className="flex items-center space-x-2 bg-slate-800 hover:bg-slate-700 text-slate-200 px-4 py-2.5 rounded-xl font-medium text-xs border border-slate-700 transition cursor-pointer"
               >
-                <ArrowRightLeft className="w-4 h-4" />
-                <span>Ajuste de Inventario</span>
+                <Printer className="w-4 h-4 text-orange-400" />
+                <span>Imprimir Kardex</span>
               </button>
-            )}
-          </div>
-        </div>
+              {isSuperAdmin && (
+                <button
+                  onClick={() => {
+                    setModalError(null);
+                    setIsModalOpen(true);
+                  }}
+                  className="inline-flex items-center space-x-2 bg-white text-orange-700 hover:bg-orange-50 font-bold px-5 py-2.5 rounded-xl shadow-md transition-all transform active:scale-95 cursor-pointer"
+                >
+                  <ArrowRightLeft className="w-4 h-4" />
+                  <span>Ajuste de Inventario</span>
+                </button>
+              )}
+            </>
+          }
+        />
 
         {/* Tarjetas KPI de Resumen para la Fecha Seleccionada */}
         <div className="grid grid-cols-1 md:grid-cols-4 gap-4">

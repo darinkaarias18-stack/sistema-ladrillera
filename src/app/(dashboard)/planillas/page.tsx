@@ -1,6 +1,7 @@
 "use client";
 
 import { Header } from "@/components/layout/header";
+import { PageHeroBanner } from "@/components/layout/PageHeroBanner";
 import { store } from "@/lib/store";
 import { PayrollPeriod, PayrollDetail, Employee, PayFrequency } from "@/types/database.types";
 import { useEffect, useState, useMemo } from "react";
@@ -480,69 +481,63 @@ export default function PlanillasPage() {
 
       <div className="p-4 md:p-6 space-y-5 print:p-0 print:space-y-2">
         {/* Banner Superior y Controles */}
-        <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs flex flex-col md:flex-row items-start md:items-center justify-between gap-4 print:hidden">
-          <div className="flex items-center space-x-3">
-            <div className="w-10 h-10 rounded-lg bg-orange-600 text-white flex items-center justify-center font-bold shadow-xs">
-              <FileSpreadsheet className="w-5 h-5" />
-            </div>
-            <div>
-              <h3 className="font-bold text-slate-900 text-base">Planilla Oficial de Sueldos y Bonos</h3>
-              <p className="text-xs text-slate-500">
-                Formato reglamentario de planta con 14 columnas exactas, bonos de frontera (20%), antigüedad, destajo y deducciones.
-              </p>
-            </div>
-          </div>
+        <PageHeroBanner
+          className="print:hidden"
+          badge="Planilla de Haberes & Sueldos"
+          badgeIcon={<FileSpreadsheet className="w-3.5 h-3.5" />}
+          title="Planilla Oficial de Sueldos y Bonos"
+          description="Formato reglamentario de planta con 14 columnas exactas, bonos de frontera (20%), antigüedad, destajo y deducciones."
+          actions={
+            <>
+              <div className="flex items-center space-x-1.5 bg-white border border-slate-300 rounded-xl px-3 py-2">
+                <Calendar className="w-4 h-4 text-orange-600" />
+                <select
+                  value={selectedPeriodId}
+                  onChange={(e) => {
+                    setSelectedPeriodId(e.target.value);
+                    setPayrollDetails(store.getPayrollDetails(e.target.value));
+                  }}
+                  className="bg-transparent text-slate-800 text-xs font-semibold focus:outline-hidden"
+                >
+                  {periods.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.id === "period-oficial"
+                        ? "Planilla Oficial Planta (01/09 al 15/09)"
+                        : `Planilla ${p.frequency.toUpperCase()} (${formatDate(p.start_date)} al ${formatDate(p.end_date)})`}
+                    </option>
+                  ))}
+                </select>
+              </div>
 
-          <div className="flex flex-wrap items-center gap-2.5 w-full md:w-auto">
-            {/* Selector de Periodo */}
-            <div className="flex items-center space-x-1.5 bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1.5">
-              <Calendar className="w-4 h-4 text-orange-600" />
-              <select
-                value={selectedPeriodId}
-                onChange={(e) => {
-                  setSelectedPeriodId(e.target.value);
-                  setPayrollDetails(store.getPayrollDetails(e.target.value));
-                }}
-                className="bg-transparent text-slate-800 text-xs font-semibold focus:outline-hidden"
+              <button
+                onClick={() => setIsPeriodModalOpen(true)}
+                className="inline-flex items-center space-x-2 bg-white text-orange-700 hover:bg-orange-50 font-bold px-4 py-2.5 rounded-xl text-xs shadow-md transition cursor-pointer"
+                title="Crear nuevo periodo de planilla"
               >
-                {periods.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.id === "period-oficial"
-                      ? "Planilla Oficial Planta (01/09 al 15/09)"
-                      : `Planilla ${p.frequency.toUpperCase()} (${formatDate(p.start_date)} al ${formatDate(p.end_date)})`}
-                  </option>
-                ))}
-              </select>
-            </div>
+                <Plus className="w-4 h-4" />
+                <span>Nuevo Periodo</span>
+              </button>
 
-            <button
-              onClick={() => setIsPeriodModalOpen(true)}
-              className="flex items-center space-x-1.5 bg-orange-600 hover:bg-orange-500 active:bg-orange-700 text-white px-3.5 py-1.5 rounded-lg font-semibold text-xs shadow-xs transition cursor-pointer focus:ring-2 focus:ring-orange-500"
-              title="Crear nuevo periodo de planilla"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span>Nuevo Periodo</span>
-            </button>
+              <button
+                onClick={handleExportCSV}
+                className="flex items-center space-x-1.5 bg-emerald-700 hover:bg-emerald-600 text-white px-3.5 py-2.5 rounded-xl font-semibold text-xs shadow-xs transition cursor-pointer"
+                title="Descargar en formato Excel / CSV"
+              >
+                <Download className="w-3.5 h-3.5" />
+                <span>Exportar Excel</span>
+              </button>
 
-            <button
-              onClick={handleExportCSV}
-              className="flex items-center space-x-1.5 bg-emerald-700 hover:bg-emerald-600 text-white px-3 py-1.5 rounded-lg font-semibold text-xs shadow-xs transition cursor-pointer"
-              title="Descargar en formato Excel / CSV"
-            >
-              <Download className="w-3.5 h-3.5" />
-              <span>Exportar Excel</span>
-            </button>
-
-            <button
-              onClick={() => window.print()}
-              className="flex items-center space-x-1.5 bg-slate-800 hover:bg-slate-700 text-white px-3.5 py-1.5 rounded-lg font-semibold text-xs shadow-xs transition cursor-pointer"
-              title="Imprimir planilla en formato horizontal"
-            >
-              <Printer className="w-3.5 h-3.5" />
-              <span>Imprimir Planilla</span>
-            </button>
-          </div>
-        </div>
+              <button
+                onClick={() => window.print()}
+                className="flex items-center space-x-1.5 bg-slate-800 hover:bg-slate-700 text-white px-3.5 py-2.5 rounded-xl font-semibold text-xs shadow-xs transition cursor-pointer"
+                title="Imprimir planilla en formato horizontal"
+              >
+                <Printer className="w-3.5 h-3.5" />
+                <span>Imprimir Planilla</span>
+              </button>
+            </>
+          }
+        />
 
         {/* Encabezado Oficial Imprimible */}
         <div className="hidden print:block text-center pb-2 border-b border-slate-300">

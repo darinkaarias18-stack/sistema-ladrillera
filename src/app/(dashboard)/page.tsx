@@ -1,6 +1,7 @@
 ﻿"use client";
 
 import { Header } from "@/components/layout/header";
+import { PageHeroBanner } from "@/components/layout/PageHeroBanner";
 import { ReportsAnalyticsSection } from "@/components/dashboard/ReportsAnalyticsSection";
 import { store } from "@/lib/store";
 import { getTodayDateString } from "@/lib/dates";
@@ -590,40 +591,28 @@ export default function DashboardPage() {
 
       <div className="p-4 sm:p-6 space-y-6 max-w-7xl mx-auto print:p-0 print:max-w-none print:space-y-4">
         {/* Banner de Bienvenida y Estado de Planta */}
-        <div
-          className={`bg-gradient-to-r from-slate-900 via-slate-800 to-orange-950 p-6 rounded-2xl text-white shadow-md flex flex-col md:flex-row items-start md:items-center justify-between gap-4 ${
-            dashboardView === "reportes" ? "print:hidden" : ""
-          }`}
-        >
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="px-2.5 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wider bg-orange-500/20 text-orange-400 border border-orange-500/30">
-                Planta Activa
-              </span>
-              <span className="text-xs text-slate-300">Turno de Operaciones en Marcha</span>
+        <PageHeroBanner
+          className={dashboardView === "reportes" ? "print:hidden" : ""}
+          badge="Planta Activa · Turno de Operaciones en Marcha"
+          badgeIcon={<Flame className="w-3.5 h-3.5" />}
+          title={`Hola, ${userName}`}
+          description="Así es como va tu negocio hoy."
+          actions={
+            <div className="flex items-center gap-3 bg-white/10 backdrop-blur-md p-3.5 rounded-xl border border-white/10 text-center">
+              <div>
+                <span className="text-[10px] font-medium uppercase tracking-wider text-orange-300 block">Vaciado de Hoy</span>
+                <span className="text-2xl font-semibold text-white">{producedToday.toLocaleString("es-BO")}</span>
+                <span className="text-[10px] text-slate-300 block">unid. moldeadas</span>
+              </div>
+              <div className="w-px h-10 bg-white/20 mx-1" />
+              <div>
+                <span className="text-[10px] font-medium uppercase tracking-wider text-emerald-300 block">Stock Total Planta</span>
+                <span className="text-2xl font-semibold text-white">{totalStockGlobal.toLocaleString("es-BO")}</span>
+                <span className="text-[10px] text-slate-300 block">unid. en planta</span>
+              </div>
             </div>
-            <h2 className="text-2xl sm:text-3xl font-semibold mt-2 tracking-tight">
-              Hola, {userName}
-            </h2>
-            <p className="text-sm text-slate-300 mt-1">
-              Así es como va tu negocio hoy.
-            </p>
-          </div>
-
-          <div className="flex items-center gap-3 bg-white/10 backdrop-blur-md p-3.5 rounded-xl border border-white/10 text-center">
-            <div>
-              <span className="text-[10px] font-medium uppercase tracking-wider text-orange-300 block">Vaciado de Hoy</span>
-              <span className="text-2xl font-semibold text-white">{producedToday.toLocaleString("es-BO")}</span>
-              <span className="text-[10px] text-slate-300 block">unid. moldeadas</span>
-            </div>
-            <div className="w-px h-10 bg-white/20 mx-1" />
-            <div>
-              <span className="text-[10px] font-medium uppercase tracking-wider text-emerald-300 block">Stock Total Planta</span>
-              <span className="text-2xl font-semibold text-white">{totalStockGlobal.toLocaleString("es-BO")}</span>
-              <span className="text-[10px] text-slate-300 block">unid. en planta</span>
-            </div>
-          </div>
-        </div>
+          }
+        />
 
         {/* Selector de Vista del Dashboard: Operativo vs Reportes & Analítica */}
         <div className="bg-white p-2 rounded-2xl border border-slate-200/80 shadow-xs flex flex-wrap items-center justify-between gap-3 print:hidden">

@@ -1,6 +1,7 @@
 "use client"
 
 import { useState, useEffect } from "react"
+import { PageHeroBanner } from "@/components/layout/PageHeroBanner"
 import { Profile, UserRole, Employee } from "@/types/database.types"
 import { store } from "@/lib/store"
 import { createUserAction, deleteUserAction, updateUserAction, getWhatsAppAccessAction } from "./actions"
@@ -466,27 +467,21 @@ export function UsersClient({ initialProfiles, currentUserRole, employees: propE
       {!isModalOpen && (
       <>
       {/* Resumen Dark Card */}
-      <div className="bg-slate-900 rounded-2xl p-6 sm:p-8 shadow-xl flex flex-col sm:flex-row justify-between items-start sm:items-center gap-6">
-        <div>
-          <h2 className="text-sm font-bold text-orange-400 uppercase tracking-wider mb-2">
-            Total de Usuarios Registrados
-          </h2>
-          <div className="text-4xl sm:text-5xl font-bold text-white tracking-tight">
-            {visibleProfiles.length}
-          </div>
-          <p className="text-slate-400 mt-2 text-sm">
-            Refleja el personal con acceso al sistema ERP, sus roles y módulos personalizados.
-          </p>
-        </div>
-        
-        <button
-          onClick={openCreateModal}
-          className="w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-orange-600 hover:bg-orange-700 text-white px-6 py-3 rounded-xl text-sm font-bold transition-all shadow-lg shadow-orange-900/50 hover:shadow-orange-600/30 border border-orange-500/30 cursor-pointer"
-        >
-          <Plus className="w-5 h-5" />
-          Crear Usuario
-        </button>
-      </div>
+      <PageHeroBanner
+        badge="Control de Acceso"
+        badgeIcon={<UserPlus className="w-3.5 h-3.5" />}
+        title={`Total de Usuarios Registrados: ${visibleProfiles.length}`}
+        description="Refleja el personal con acceso al sistema ERP, sus roles y módulos personalizados."
+        actions={
+          <button
+            onClick={openCreateModal}
+            className="inline-flex items-center justify-center gap-2 bg-white text-orange-700 hover:bg-orange-50 px-5 py-2.5 rounded-xl text-sm font-bold transition-all shadow-md cursor-pointer"
+          >
+            <Plus className="w-5 h-5" />
+            Crear Usuario
+          </button>
+        }
+      />
 
       <div className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
         {/* Table Toolbar */}

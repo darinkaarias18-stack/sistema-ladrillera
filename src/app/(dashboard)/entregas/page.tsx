@@ -1,6 +1,7 @@
 "use client";
 
 import { Header } from "@/components/layout/header";
+import { PageHeroBanner } from "@/components/layout/PageHeroBanner";
 import { store } from "@/lib/store";
 import {
   Order,
@@ -348,6 +349,13 @@ export default function EntregasPage() {
       <Header title="Control de Patio, Despachos & Entregas" />
 
       <div className="p-6 space-y-6">
+        <PageHeroBanner
+          badge="Logística & Despachos"
+          badgeIcon={<Truck className="w-3.5 h-3.5" />}
+          title="Entregas"
+          description="Control de patio, entregas en ruta, pedidos comprometidos en horno e historial de despachos completados."
+        />
+
         {/* KPI Cards */}
         <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
           <button

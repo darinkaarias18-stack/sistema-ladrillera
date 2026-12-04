@@ -28,6 +28,8 @@
     "zod": "^4.5.4"
   },
   "devDependencies": {
+    "@csstools/postcss-color-mix-function": "^4.0.17",
+    "@csstools/postcss-oklab-function": "^5.0.17",
     "@tailwindcss/postcss": "^4",
     "@types/node": "^20",
     "@types/react": "^19",

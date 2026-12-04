@@ -712,7 +712,7 @@ export default function CajaPage() {
           </div>
         </div>
       ) : (
-        <div className="p-6 space-y-6 max-w-7xl mx-auto">
+        <div className="p-3 sm:p-4 space-y-5 w-full">
         {/* 1. Barra de Control Superior: Filtro Temporal y Exportación */}
         <div className="bg-white rounded-xl border border-slate-200 shadow-xs p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2">
