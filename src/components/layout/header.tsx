@@ -177,6 +177,18 @@ export function Header({ title }: { title: string }) {
       );
     }
 
+    if (syncState.status === "error") {
+      return (
+        <div
+          className="flex items-center space-x-1.5 text-xs text-red-700 bg-red-50 border border-red-300 px-2.5 py-1 rounded-full select-none"
+          title={syncState.lastError || "Error de sincronización con Supabase"}
+        >
+          <span className="w-2 h-2 rounded-full bg-red-600 animate-pulse"></span>
+          <span className="text-[11px] font-semibold text-red-800">Error de Sync</span>
+        </div>
+      );
+    }
+
     return (
       <div 
         className="flex items-center space-x-1.5 text-xs text-slate-500 bg-slate-50 border border-slate-200 px-2.5 py-1 rounded-full select-none"

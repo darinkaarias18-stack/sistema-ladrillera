@@ -87,6 +87,73 @@ function getAdminClient() {
   });
 }
 
+const UUID_FK_FIELDS = [
+  "customer_id",
+  "order_id",
+  "driver_id",
+  "period_id",
+  "employee_id",
+  "brick_type_id",
+  "operator_id",
+  "supervisor_id",
+  "created_by",
+  "sold_by",
+  "given_by",
+  "reference_id",
+  "cliente_id",
+  "quemador_id",
+];
+
+function formatSupabaseError(
+  table: string,
+  error: { message: string; code?: string }
+): { message: string; status: 400 | 500 } {
+  const code = error.code || "";
+  if (code === "23503") {
+    return {
+      status: 400,
+      message: `No se puede completar la operación en '${table}' porque está vinculada a otros registros (llave foránea).`,
+    };
+  }
+  if (code === "23505") {
+    return {
+      status: 400,
+      message: `Ya existe un registro duplicado con los mismos datos únicos en '${table}'.`,
+    };
+  }
+  if (code === "23514") {
+    return {
+      status: 400,
+      message: `Valor no permitido por las reglas de validación (CHECK) en '${table}': ${error.message}`,
+    };
+  }
+  if (code === "22P02" || code === "23502") {
+    return {
+      status: 400,
+      message: `Datos inválidos o campo obligatorio faltante en '${table}': ${error.message}`,
+    };
+  }
+  if (code === "42501") {
+    return {
+      status: 400,
+      message: `Operación denegada por políticas de seguridad RLS en '${table}'.`,
+    };
+  }
+  if (code === "PGRST116") {
+    return {
+      status: 400,
+      message: `No se encontró el registro especificado en '${table}'.`,
+    };
+  }
+  if (code === "42P01" || code === "42703" || code === "PGRST204" || code === "PGRST205") {
+    return {
+      status: 500,
+      message: `Esquema desincronizado en '${table}' (${code}): ${error.message}. Ejecuta el script SQL de sincronización en Supabase.`,
+    };
+  }
+  return { status: 500, message: error.message };
+}
+
 // Limpia únicamente relaciones unidas (joins) y columnas generadas automáticamente en PostgreSQL
 function sanitizePayload(table: string, data: Record<string, unknown>): Record<string, unknown> {
   const clean: Record<string, unknown> = { ...data };
@@ -100,6 +167,13 @@ function sanitizePayload(table: string, data: Record<string, unknown>): Record<s
   delete clean.period;
   delete clean.quemador;
   delete clean.crew_ids;
+
+  // Convertir strings vacíos en llaves foráneas UUID a null para evitar errores 22P02
+  for (const fk of UUID_FK_FIELDS) {
+    if (clean[fk] === "") {
+      clean[fk] = null;
+    }
+  }
 
   // En patio_despachos 'items' es una columna jsonb; en orders/sales se inserta en tabla hija
   if (table !== "patio_despachos") {
@@ -298,7 +372,16 @@ export async function POST(request: Request) {
       match?: Record<string, unknown>;
     }> = Array.isArray(body.operations) ? body.operations : [body];
 
-    const results = [];
+    const results: Array<{
+      table: string;
+      action: string;
+      success: boolean;
+      error?: string;
+      code?: string;
+      httpStatus?: 400 | 500;
+      id?: string;
+      record?: unknown;
+    }> = [];
 
     for (const op of operations) {
       const { table, action, data, id, match } = op;
@@ -309,6 +392,7 @@ export async function POST(request: Request) {
           table,
           action,
           success: false,
+          httpStatus: 400,
           error: `Acceso denegado: el rol '${userRole}' no tiene permisos para ejecutar '${action}' en '${table}'.`
         });
         continue;
@@ -324,13 +408,15 @@ export async function POST(request: Request) {
         const { error } = await query;
         if (error) {
           console.error(`Error deleting from ${table}:`, error);
-          let friendlyError = error.message;
-          if (error.code === "23503") {
-            friendlyError = `No se puede eliminar este registro de '${table}' porque está vinculado a otros movimientos o registros (restricción de llave foránea).`;
-          } else if (error.code === "42501") {
-            friendlyError = `Operación denegada por políticas de seguridad RLS en '${table}'.`;
-          }
-          results.push({ table, action, success: false, code: error.code, error: friendlyError });
+          const formatted = formatSupabaseError(table, error);
+          results.push({
+            table,
+            action,
+            success: false,
+            code: error.code,
+            httpStatus: formatted.status,
+            error: formatted.message,
+          });
         } else {
           results.push({ table, action, success: true, id });
         }
@@ -339,27 +425,52 @@ export async function POST(request: Request) {
         const { data: inserted, error } = await admin.from(table).insert(clean).select().single();
         if (error) {
           console.error(`Error inserting into ${table}:`, error);
-          results.push({ table, action, success: false, error: error.message });
+          const formatted = formatSupabaseError(table, error);
+          results.push({
+            table,
+            action,
+            success: false,
+            code: error.code,
+            httpStatus: formatted.status,
+            error: formatted.message,
+          });
         } else {
           // Si es pedido o venta, insertar ítems si vienen provistos
-          if (table === "orders" && Array.isArray(data.items) && inserted?.id) {
+          let itemsError: { message: string; code?: string } | null = null;
+          if (table === "orders" && Array.isArray(data.items) && data.items.length > 0 && inserted?.id) {
             const items = (data.items as Array<Record<string, unknown>>).map((it) => ({
               order_id: inserted.id,
               brick_type_id: it.brick_type_id,
               quantity: it.quantity,
               unit_price: it.unit_price
             }));
-            await admin.from("order_items").insert(items);
-          } else if (table === "sales" && Array.isArray(data.items) && inserted?.id) {
+            const resItems = await admin.from("order_items").insert(items);
+            itemsError = resItems.error;
+          } else if (table === "sales" && Array.isArray(data.items) && data.items.length > 0 && inserted?.id) {
             const items = (data.items as Array<Record<string, unknown>>).map((it) => ({
               sale_id: inserted.id,
               brick_type_id: it.brick_type_id,
               quantity: it.quantity,
               unit_price: it.unit_price
             }));
-            await admin.from("sale_items").insert(items);
+            const resItems = await admin.from("sale_items").insert(items);
+            itemsError = resItems.error;
           }
-          results.push({ table, action, success: true, record: inserted });
+
+          if (itemsError) {
+            console.error(`Error inserting items for ${table}:`, itemsError);
+            const formatted = formatSupabaseError(`${table}_items`, itemsError);
+            results.push({
+              table,
+              action,
+              success: false,
+              code: itemsError.code,
+              httpStatus: formatted.status,
+              error: formatted.message,
+            });
+          } else {
+            results.push({ table, action, success: true, record: inserted });
+          }
         }
       } else if (action === "update" && data) {
         const clean = sanitizePayload(table, data);
@@ -372,7 +483,15 @@ export async function POST(request: Request) {
         const { data: updated, error } = await query.select().single();
         if (error) {
           console.error(`Error updating ${table}:`, error);
-          results.push({ table, action, success: false, error: error.message });
+          const formatted = formatSupabaseError(table, error);
+          results.push({
+            table,
+            action,
+            success: false,
+            code: error.code,
+            httpStatus: formatted.status,
+            error: formatted.message,
+          });
         } else {
           results.push({ table, action, success: true, record: updated });
         }
@@ -381,7 +500,15 @@ export async function POST(request: Request) {
         const { data: upserted, error } = await admin.from(table).upsert(clean).select().single();
         if (error) {
           console.error(`Error upserting ${table}:`, error);
-          results.push({ table, action, success: false, error: error.message });
+          const formatted = formatSupabaseError(table, error);
+          results.push({
+            table,
+            action,
+            success: false,
+            code: error.code,
+            httpStatus: formatted.status,
+            error: formatted.message,
+          });
         } else {
           results.push({ table, action, success: true, record: upserted });
         }
@@ -390,12 +517,17 @@ export async function POST(request: Request) {
 
     const allSuccess = results.every((r) => r.success);
     const firstError = results.find((r) => !r.success);
-    return NextResponse.json({
-      success: allSuccess,
-      error: firstError?.error,
-      code: (firstError as { code?: string } | undefined)?.code,
-      results
-    });
+    const responseStatus = allSuccess ? 200 : firstError?.httpStatus ?? 400;
+
+    return NextResponse.json(
+      {
+        success: allSuccess,
+        error: firstError?.error,
+        code: firstError?.code,
+        results
+      },
+      { status: responseStatus }
+    );
   } catch (error: unknown) {
     console.error("Error in POST /api/sync:", error);
     const message = error instanceof Error ? error.message : "Error al procesar sincronización en Supabase";

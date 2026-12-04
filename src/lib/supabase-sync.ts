@@ -125,12 +125,22 @@ class SupabaseSyncEngine {
         })) })
       });
 
-      if (res.ok) {
-        const json = await res.json();
-        if (json.success) {
-          this.saveQueue([]);
-          return true;
-        }
+      const json = await res.json().catch(() => null);
+      if (res.ok && json?.success) {
+        this.saveQueue([]);
+        return true;
+      }
+
+      const msg = json?.error || `HTTP ${res.status}: Error al sincronizar cola pendiente`;
+      this.status = "error";
+      this.lastError = msg;
+      this.notify();
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(
+          new CustomEvent("erp_sync_error", {
+            detail: { table: "sync_queue", action: "flush", error: msg, code: json?.code },
+          })
+        );
       }
       return false;
     } catch (err: unknown) {
@@ -243,6 +253,13 @@ class SupabaseSyncEngine {
         this.status = "error";
         this.lastError = msg;
         this.notify();
+        if (typeof window !== "undefined") {
+          window.dispatchEvent(
+            new CustomEvent("erp_sync_error", {
+              detail: { table, action, error: msg, code: json?.code },
+            })
+          );
+        }
         return { success: false, error: msg, code: json?.code };
       }
 
@@ -266,14 +283,28 @@ class SupabaseSyncEngine {
       this.status = "error";
       this.lastError = errMsg;
       this.notify();
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(
+          new CustomEvent("erp_sync_error", {
+            detail: { table, action, error: errMsg, code: errCode },
+          })
+        );
+      }
       return { success: false, error: errMsg, code: errCode };
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Error de red";
       console.warn(`[Sync] PUSH a ${table} falló, encolando para reintento:`, msg);
       this.queueOperation({ table, action, data, recordId, match });
       this.status = "error";
-      this.lastError = `Pendiente de sincronizar: ${table}`;
+      this.lastError = `Pendiente de sincronizar (${table}): ${msg}`;
       this.notify();
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(
+          new CustomEvent("erp_sync_error", {
+            detail: { table, action, error: this.lastError },
+          })
+        );
+      }
       return { success: false, error: msg };
     }
   }
