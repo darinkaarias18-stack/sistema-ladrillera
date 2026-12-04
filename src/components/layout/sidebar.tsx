@@ -22,7 +22,6 @@ import {
   Truck,
   Warehouse,
   FlameKindling,
-  MessageSquareText,
   LayoutTemplate
 } from "lucide-react";
 import { UserRole } from "@/types/database.types";
@@ -152,12 +151,6 @@ const NAV_ITEMS: NavItem[] = [
     name: "Logs de Auditoría",
     href: "/admin/auditoria",
     icon: FileText,
-    allowedRoles: ["superadmin"],
-  },
-  {
-    name: "Observaciones del Cliente",
-    href: "/admin/observaciones",
-    icon: MessageSquareText,
     allowedRoles: ["superadmin"],
   },
 ];
