@@ -73,6 +73,8 @@ export function getMovementCategoryMeta(entry: CashLedgerEntry): CategoryMeta {
   if (
     cat === "planilla" ||
     cat === "anticipo" ||
+    cat === "pago_diaristas" ||
+    cat === "pago_ayudantes" ||
     refType === "payroll_details" ||
     refType === "employee_advances" ||
     desc.includes("planilla") ||
@@ -85,6 +87,8 @@ export function getMovementCategoryMeta(entry: CashLedgerEntry): CategoryMeta {
     desc.includes("adelanto") ||
     desc.includes("vale")
   ) {
+    const isDiaristas = cat === "pago_diaristas";
+    const isAyudantes = cat === "pago_ayudantes";
     const isAdvance =
       cat === "anticipo" ||
       refType === "employee_advances" ||
@@ -92,8 +96,20 @@ export function getMovementCategoryMeta(entry: CashLedgerEntry): CategoryMeta {
       desc.includes("adelanto");
     return {
       group: "planilla_anticipos",
-      label: isAdvance ? "Anticipo de Sueldo" : "Pago de Planilla",
-      badgeLabel: isAdvance ? "Anticipo" : "Planilla",
+      label: isDiaristas
+        ? "Pago a Diaristas"
+        : isAyudantes
+        ? "Pago a Ayudantes"
+        : isAdvance
+        ? "Anticipo de Sueldo"
+        : "Pago de Planilla",
+      badgeLabel: isDiaristas
+        ? "Diaristas"
+        : isAyudantes
+        ? "Ayudantes"
+        : isAdvance
+        ? "Anticipo"
+        : "Planilla",
       badgeClass: "bg-indigo-100 text-indigo-800 border-indigo-300",
       rowBorderClass: "border-l-4 border-l-indigo-500",
       dotColor: "bg-indigo-500",
@@ -353,18 +369,6 @@ export default function CajaPage() {
     return withSaldo.reverse();
   }, [entries]);
 
-  // 2. Desglose global de cuentas (Efectivo en Planta vs Bancos / Transferencias)
-  const globalAccounts = useMemo(() => {
-    let efectivo = 0;
-    let banco = 0;
-    entries.forEach((item) => {
-      const acc = resolveAccountType(item);
-      if (acc === "banco") banco += item.amount;
-      else efectivo += item.amount;
-    });
-    return { efectivo, banco };
-  }, [entries]);
-
   // 3. Rango de fechas efectivo según el filtro de periodo
   const activeDateBounds = useMemo(() => {
     const [yearStr, monthStr] = boliviaToday.split("-");
@@ -479,6 +483,24 @@ export default function CajaPage() {
       return true;
     });
   }, [periodEntries, selectedGroup, selectedCategory, searchTerm]);
+
+  // Desglose de cuentas sobre los movimientos filtrados (Efectivo en Planta vs Bancos / Transferencias)
+  const globalAccounts = useMemo(() => {
+    let efectivo = 0;
+    let banco = 0;
+    filteredEntries.forEach((item) => {
+      const rawAccount = (item.account_type || "").toLowerCase();
+      const isBanco =
+        rawAccount.includes("banco") ||
+        rawAccount.includes("qr") ||
+        rawAccount.includes("transferencia") ||
+        (!rawAccount.includes("efectivo") && resolveAccountType(item) === "banco");
+
+      if (isBanco) banco += item.amount;
+      else efectivo += item.amount;
+    });
+    return { efectivo, banco, total: efectivo + banco };
+  }, [filteredEntries]);
 
   // Exportar Excel / CSV
   const handleExportCSV = () => {
@@ -700,6 +722,8 @@ export default function CajaPage() {
                         <option value="combustible">Combustible / Diésel</option>
                         <option value="flete">Flete / Transporte</option>
                         <option value="mantenimiento">Mantenimiento</option>
+                        <option value="pago_diaristas">Pago a Diaristas</option>
+                        <option value="pago_ayudantes">Pago a Ayudantes</option>
                         <option value="otro">Gasto Operativo</option>
                       </>
                     )}
@@ -846,7 +870,7 @@ export default function CajaPage() {
                 </span>
               </div>
               <h2 className="text-3xl sm:text-4xl font-extrabold mt-1 tracking-tight font-mono">
-                Bs. {runningBalance.toLocaleString("es-BO", { minimumFractionDigits: 2 })}
+                Bs. {globalAccounts.total.toLocaleString("es-BO", { minimumFractionDigits: 2 })}
               </h2>
             </div>
 
@@ -1061,6 +1085,8 @@ export default function CajaPage() {
                 <option value="combustible">Combustible / Diésel</option>
                 <option value="planilla">Pago de Planilla</option>
                 <option value="anticipo">Anticipo de Sueldo</option>
+                <option value="pago_diaristas">Pago a Diaristas</option>
+                <option value="pago_ayudantes">Pago a Ayudantes</option>
                 <option value="flete">Flete / Transporte</option>
                 <option value="mantenimiento">Mantenimiento</option>
                 <option value="otro">Otro / Gasto Operativo</option>

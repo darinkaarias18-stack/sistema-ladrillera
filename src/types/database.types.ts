@@ -26,6 +26,8 @@ export type PayrollStatus = 'abierto' | 'cerrado' | 'pagado';
 export type CashCategory = 
   | 'planilla' 
   | 'anticipo' 
+  | 'pago_diaristas'
+  | 'pago_ayudantes'
   | 'compra_insumo' 
   | 'venta' 
   | 'combustible' 
