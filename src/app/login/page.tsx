@@ -13,7 +13,8 @@ import {
   Eye,
   EyeOff,
   ShieldCheck,
-  Clock
+  Clock,
+  Flame
 } from "lucide-react"
 
 export default function LoginPage() {
@@ -122,47 +123,93 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-zinc-950 px-4 sm:px-6 lg:px-8 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-zinc-900 via-zinc-950 to-black">
-      <div className="max-w-md w-full space-y-8 bg-zinc-900/50 p-8 sm:p-10 rounded-2xl border border-zinc-800 backdrop-blur-xl shadow-2xl relative overflow-hidden">
-        {/* Abstract background blobs */}
-        <div className="absolute -top-24 -right-24 w-48 h-48 bg-orange-500/10 rounded-full blur-3xl pointer-events-none"></div>
-        <div className="absolute -bottom-24 -left-24 w-48 h-48 bg-amber-500/10 rounded-full blur-3xl pointer-events-none"></div>
+    <div className="min-h-screen flex flex-col lg:flex-row bg-[#f8fafc]">
+      {/* Panel Izquierdo: Identidad y Módulos del ERP Ladrillera */}
+      <div className="hidden lg:flex lg:w-[58%] relative flex-col p-12 xl:p-16 text-white overflow-hidden bg-slate-950">
+        {/* Fondo fotográfico */}
+        <img
+          src="/images/fondo-ladrillera.jpg"
+          alt=""
+          aria-hidden="true"
+          className="absolute inset-0 w-full h-full object-cover object-center pointer-events-none"
+        />
+        {/* Capa de vidrio oscuro con degradado vertical */}
+        <div className="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-950/60 to-slate-950/75 backdrop-blur-[2px] pointer-events-none" />
 
-        <div className="relative">
-          <div className="text-center">
-            <h2 className="mt-2 text-3xl font-extrabold text-white tracking-tight">
-              SISTEMA ERP INCEGUA S.R.L.
+        <div className="relative z-10 flex-1 flex flex-col justify-center max-w-xl">
+          {/* Insignia de marca */}
+          <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-orange-500 to-amber-600 shadow-lg shadow-orange-500/30 flex items-center justify-center mb-6">
+            <Flame className="w-7 h-7 text-white" />
+          </div>
+
+          <p className="text-orange-400 text-xs font-semibold tracking-widest uppercase mb-2">
+            SISTEMA ERP INDUSTRIAL
+          </p>
+
+          <h1 className="text-4xl lg:text-5xl font-bold text-white tracking-tight drop-shadow-md">
+            Ladrillera INCEGUA S.R.L.
+          </h1>
+
+          <div className="h-1 w-16 bg-orange-500 rounded-full mt-5" />
+        </div>
+
+        {/* Pie del panel izquierdo */}
+        <div className="relative z-10 mt-auto border-t border-white/10 pt-4 flex items-center justify-between text-xs text-slate-400">
+          <span>© 2026 INCEGUA S.R.L.</span>
+          <span>Sistema desarrollado por Darinka I. Arias T.</span>
+        </div>
+      </div>
+
+      {/* Panel Derecho: Formulario de Inicio de Sesión */}
+      <div className="flex-1 flex flex-col justify-center items-center px-6 py-12 sm:px-12 bg-[#f8fafc]">
+        <div className="w-full max-w-[400px]">
+          {/* Cabecera compacta solo visible en móvil */}
+          <div className="flex items-center gap-3 mb-8 lg:hidden">
+            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-orange-500 to-amber-600 flex items-center justify-center shadow-md shadow-orange-500/20">
+              <Flame className="w-5 h-5 text-white" />
+            </div>
+            <div>
+              <p className="text-sm font-bold text-slate-900 leading-tight">
+                INCEGUA S.R.L.
+              </p>
+              <p className="text-xs text-slate-500">Sistema ERP Ladrillera</p>
+            </div>
+          </div>
+
+          <div>
+            <h2 className="text-2xl sm:text-[28px] font-bold text-slate-900 tracking-tight">
+              Iniciar Sesión
             </h2>
-            <p className="mt-3 text-sm text-zinc-400">
-              Ingresa tus credenciales para acceder a tu cuenta
+            <p className="mt-1.5 text-sm text-slate-500">
+              Ingresa tus credenciales para acceder al sistema.
             </p>
           </div>
 
-          <form className="mt-10 space-y-6" onSubmit={handleLogin}>
+          <form className="mt-8 space-y-5" onSubmit={handleLogin}>
             {isInactivityLogout && (
-              <div className="bg-amber-500/10 border border-amber-500/30 rounded-lg p-3.5 flex items-start gap-3 animate-in fade-in duration-200">
-                <Clock className="w-5 h-5 text-amber-500 shrink-0 mt-0.5" />
-                <p className="text-xs text-amber-300 leading-relaxed">
+              <div className="bg-amber-50 border border-amber-200 rounded-xl p-3.5 flex items-start gap-3 animate-in fade-in duration-200">
+                <Clock className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
+                <p className="text-xs text-amber-800 leading-relaxed">
                   Tu sesión se cerró automáticamente tras <strong>15 minutos de inactividad</strong> para proteger la información del sistema. Por favor, vuelve a ingresar tus credenciales.
                 </p>
               </div>
             )}
 
             {error && (
-              <div className="bg-red-500/10 border border-red-500/20 rounded-lg p-4 flex items-start gap-3">
+              <div className="bg-red-50 border border-red-200 rounded-xl p-3.5 flex items-start gap-3">
                 <AlertCircle className="w-5 h-5 text-red-500 shrink-0 mt-0.5" />
-                <p className="text-sm text-red-400">{error}</p>
+                <p className="text-sm text-red-600">{error}</p>
               </div>
             )}
 
             <div className="space-y-4">
               <div>
-                <label htmlFor="email" className="block text-sm font-medium text-zinc-300">
+                <label htmlFor="email" className="block text-xs font-semibold text-slate-700 mb-1.5">
                   Correo Electrónico
                 </label>
-                <div className="mt-2 relative rounded-md shadow-sm">
-                  <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                    <Mail className="h-5 w-5 text-zinc-500" />
+                <div className="relative">
+                  <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
+                    <Mail className="h-4 w-4 text-slate-400" />
                   </div>
                   <input
                     ref={emailInputRef}
@@ -173,26 +220,24 @@ export default function LoginPage() {
                     required
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    className="block w-full pl-10 pr-3 py-2.5 bg-zinc-950/50 border border-zinc-800 rounded-lg text-white placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-orange-500/50 focus:border-orange-500/50 transition-colors sm:text-sm"
-                    placeholder="ejemplo@empresa.com"
+                    className="block w-full pl-10 pr-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 transition-colors text-sm shadow-xs"
+                    placeholder="correo@incegua.com"
                   />
                 </div>
               </div>
 
               <div>
-                <div className="flex items-center justify-between">
-                  <label htmlFor="password" className="block text-sm font-medium text-zinc-300">
+                <div className="flex items-center justify-between mb-1.5">
+                  <label htmlFor="password" className="block text-xs font-semibold text-slate-700">
                     Contraseña
                   </label>
-                  <div className="text-sm">
-                    <span className="text-xs text-zinc-500">
-                      ¿Problemas? Contacta al Administrador
-                    </span>
-                  </div>
+                  <span className="text-[11px] text-slate-400">
+                    ¿Problemas? Contacta al Administrador
+                  </span>
                 </div>
-                <div className="mt-2 relative rounded-md shadow-sm">
-                  <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                    <Lock className="h-5 w-5 text-zinc-500" />
+                <div className="relative">
+                  <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
+                    <Lock className="h-4 w-4 text-slate-400" />
                   </div>
                   <input
                     ref={passwordInputRef}
@@ -203,7 +248,7 @@ export default function LoginPage() {
                     required
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    className="block w-full pl-10 pr-10 py-2.5 bg-zinc-950/50 border border-zinc-800 rounded-lg text-white placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-orange-500/50 focus:border-orange-500/50 transition-colors sm:text-sm"
+                    className="block w-full pl-10 pr-10 py-2.5 bg-white border border-slate-200 rounded-xl text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 transition-colors text-sm shadow-xs"
                     placeholder="••••••••"
                   />
                   <button
@@ -213,30 +258,30 @@ export default function LoginPage() {
                     onClick={togglePasswordVisibility}
                     title={showPassword ? "Ocultar contraseña" : "Mostrar contraseña"}
                     aria-label={showPassword ? "Ocultar contraseña" : "Mostrar contraseña"}
-                    className="absolute inset-y-0 right-0 w-10 flex items-center justify-center text-zinc-400 hover:text-zinc-200 transition-colors focus:outline-none cursor-pointer z-10"
+                    className="absolute inset-y-0 right-0 w-10 flex items-center justify-center text-slate-400 hover:text-slate-600 transition-colors focus:outline-none cursor-pointer z-10"
                   >
                     {showPassword ? (
-                      <EyeOff className="h-5 w-5" />
+                      <EyeOff className="h-4 w-4" />
                     ) : (
-                      <Eye className="h-5 w-5" />
+                      <Eye className="h-4 w-4" />
                     )}
                   </button>
                 </div>
               </div>
             </div>
 
-            <div>
+            <div className="pt-1">
               <button
                 type="submit"
                 disabled={loading}
-                className="group relative w-full flex justify-center py-2.5 px-4 border border-transparent text-sm font-medium rounded-lg text-white bg-gradient-to-r from-purple-600 to-orange-500 hover:from-purple-500 hover:to-orange-400 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-purple-500 focus:ring-offset-zinc-900 transition-all disabled:opacity-50 disabled:cursor-not-allowed shadow-lg shadow-purple-500/25 cursor-pointer"
+                className="group relative w-full flex items-center justify-center py-3 px-4 border border-transparent text-sm font-semibold rounded-xl text-white bg-gradient-to-r from-orange-600 via-orange-500 to-amber-500 hover:from-orange-500 hover:to-amber-400 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-orange-500 transition-all disabled:opacity-50 disabled:cursor-not-allowed shadow-lg shadow-orange-500/25 cursor-pointer"
               >
                 {loading ? (
                   <Loader2 className="w-5 h-5 animate-spin" />
                 ) : (
                   <>
-                    Iniciar Sesión
-                    <ArrowRight className="ml-2 h-5 w-5 group-hover:translate-x-1 transition-transform" />
+                    Entrar al Sistema
+                    <ArrowRight className="ml-2 h-4 w-4 group-hover:translate-x-1 transition-transform" />
                   </>
                 )}
               </button>
@@ -244,12 +289,12 @@ export default function LoginPage() {
           </form>
 
           {/* Pie de Seguridad Zero Trust */}
-          <div className="mt-8 pt-6 border-t border-zinc-800/80 text-center">
-            <div className="inline-flex items-center justify-center gap-1.5 text-xs text-zinc-400 font-medium">
-              <ShieldCheck className="w-4 h-4 text-emerald-400" />
+          <div className="mt-8 pt-6 border-t border-slate-200/80 text-center">
+            <div className="inline-flex items-center justify-center gap-1.5 text-xs text-slate-500 font-medium">
+              <ShieldCheck className="w-4 h-4 text-emerald-600" />
               <span>Autenticación Cifrada • Enfoque Zero Trust</span>
             </div>
-            <p className="text-[11px] text-zinc-600 mt-1">
+            <p className="text-[11px] text-slate-400 mt-1">
               INCEGUA S.R.L. — Acceso Restringido y Auditado
             </p>
           </div>
