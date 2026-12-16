@@ -52,6 +52,7 @@ export interface Employee {
   id: string;
   full_name: string;
   document_id: string;
+  phone?: string;
   position: string;
   hire_date: string;
   contract_type: ContractType;

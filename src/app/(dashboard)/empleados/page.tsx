@@ -9,7 +9,7 @@ import { Employee, ContractType, PayFrequency } from "@/types/database.types";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Plus, UserCheck, DollarSign, Calendar, FileText, CheckCircle2, X, Trash2, Pencil, Calculator, ArrowLeft } from "lucide-react";
-import { createEmployeeAction, deleteEmployeeAction } from "@/actions/employees";
+import { deleteEmployeeAction } from "@/actions/employees";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { employeeSchema, EmployeeInput } from "@/lib/validations/employee.schema";
@@ -36,6 +36,7 @@ export default function EmpleadosPage() {
     defaultValues: {
       fullName: "",
       documentId: "",
+      phone: "",
       position: "Moldeador",
       hireDate: new Date().toISOString().split("T")[0],
       contractType: "destajo",
@@ -93,10 +94,11 @@ export default function EmpleadosPage() {
 
   const allowEditOrDelete = canEditOrDelete(currentUserRole);
 
-  const onSubmit = async (data: EmployeeInput) => {
+  const onSubmit = (data: EmployeeInput) => {
     store.addEmployee({
       full_name: data.fullName,
       document_id: data.documentId,
+      phone: data.phone?.trim() || undefined,
       position: data.position,
       hire_date: data.hireDate,
       contract_type: data.contractType,
@@ -107,11 +109,6 @@ export default function EmpleadosPage() {
       frontier_bonus: data.frontierBonus,
       active: data.active,
     });
-    try {
-      await createEmployeeAction(data);
-    } catch (e) {
-      console.error(e);
-    }
     setIsModalOpen(false);
     reset();
     loadData();
@@ -122,6 +119,7 @@ export default function EmpleadosPage() {
 
   // Estado Modal Editar Ficha
   const [editingEmployee, setEditingEmployee] = useState<Employee | null>(null);
+  const [editPhone, setEditPhone] = useState("");
   const [editPosition, setEditPosition] = useState("");
   const [editBaseSalary, setEditBaseSalary] = useState<number>(0);
   const [editContractType, setEditContractType] = useState<ContractType>("fijo");
@@ -133,6 +131,7 @@ export default function EmpleadosPage() {
 
   const openEditModal = (emp: Employee) => {
     setEditingEmployee(emp);
+    setEditPhone(emp.phone || "");
     setEditPosition(emp.position);
     setEditBaseSalary(emp.base_salary || 0);
     setEditContractType(emp.contract_type);
@@ -147,6 +146,7 @@ export default function EmpleadosPage() {
     e.preventDefault();
     if (!editingEmployee || !editPosition.trim()) return;
     store.updateEmployee(editingEmployee.id, {
+      phone: editPhone.trim() || undefined,
       position: editPosition.trim(),
       base_salary: Number(editBaseSalary) || 0,
       contract_type: editContractType,
@@ -249,10 +249,15 @@ export default function EmpleadosPage() {
                 {paginated.map((emp) => (
                   <tr key={emp.id} className="hover:bg-slate-50">
                     <td className="p-3.5 font-bold text-slate-900 flex items-center space-x-2.5">
-                      <div className="w-8 h-8 rounded-full bg-slate-100 border border-slate-200 text-slate-700 font-bold flex items-center justify-center text-xs">
+                      <div className="w-8 h-8 rounded-full bg-slate-100 border border-slate-200 text-slate-700 font-bold flex items-center justify-center text-xs shrink-0">
                         {emp.full_name.charAt(0)}
                       </div>
-                      <span>{emp.full_name}</span>
+                      <div>
+                        <span>{emp.full_name}</span>
+                        {emp.phone && (
+                          <div className="text-[11px] font-normal text-slate-500">Tel: {emp.phone}</div>
+                        )}
+                      </div>
                     </td>
                     <td className="p-3.5 font-mono text-slate-600">{emp.document_id}</td>
                     <td className="p-3.5 text-slate-700 font-medium">{emp.position}</td>
@@ -279,11 +284,11 @@ export default function EmpleadosPage() {
                     <td className="p-3.5 text-right font-bold text-slate-900">
                       {emp.contract_type === "destajo" ? (
                         <span className="text-amber-700">
-                          Bs. {emp.rate_per_thousand.toFixed(2)}
+                          Bs. {Number(emp.rate_per_thousand ?? 0).toFixed(2)}
                         </span>
                       ) : (
                         <span className="text-slate-800">
-                          Bs. {emp.base_salary.toLocaleString("es-BO", { minimumFractionDigits: 2 })}
+                          Bs. {Number(emp.base_salary ?? 0).toLocaleString("es-BO", { minimumFractionDigits: 2 })}
                         </span>
                       )}
                     </td>
@@ -397,6 +402,16 @@ export default function EmpleadosPage() {
                       </div>
 
                       <div>
+                        <label className="block text-xs font-semibold text-slate-700 mb-1">Número de Contacto</label>
+                        <input
+                          {...register("phone")}
+                          type="tel"
+                          placeholder="Ej. 76543210"
+                          className="w-full px-3.5 py-2.5 border border-slate-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-orange-500"
+                        />
+                      </div>
+
+                      <div className="sm:col-span-2">
                         <label className="block text-xs font-semibold text-slate-700 mb-1">Cargo u Ocupación *</label>
                         <input
                           {...register("position")}
@@ -594,6 +609,17 @@ export default function EmpleadosPage() {
                 </div>
 
                 <div className="col-span-2 sm:col-span-1">
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">Número de Contacto</label>
+                  <input
+                    type="tel"
+                    placeholder="Ej. 76543210"
+                    value={editPhone}
+                    onChange={(e) => setEditPhone(e.target.value)}
+                    className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:ring-2 focus:ring-orange-500"
+                  />
+                </div>
+
+                <div className="col-span-2">
                   <label className="block text-xs font-semibold text-slate-700 mb-1">Estado en Nómina</label>
                   <select
                     value={editActive ? "activo" : "inactivo"}

@@ -760,21 +760,54 @@ class MemoryStore {
   addBrickType(bt: Omit<BrickType, "id">): BrickType {
     const newBt: BrickType = {
       ...bt,
-      id: `brick-${Date.now()}`,
+      id: genUUID(),
     };
     this.brickTypes.push(newBt);
     this.saveBrickTypesToStorage();
 
-    // Inicializar stock en 0 para las 3 ubicaciones
-    const locations: InventoryLocation[] = ["patio_secado", "horno", "bodega_terminado"];
-    locations.forEach((loc) => {
-      this.stock.push({
-        id: `stock-${Date.now()}-${loc}`,
-        brick_type_id: newBt.id,
-        location: loc,
-        quantity: 0,
-      });
-    });
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new CustomEvent("erp_brick_types_updated"));
+    }
+
+    // 1. Insertar primero en brick_types y esperar el id confirmado antes de inicializar inventory_stock
+    void (async () => {
+      const btRes = await supabaseSync.pushChangeDetailed("brick_types", "insert", newBt, newBt.id);
+      if (!btRes.success) {
+        // Revertir en memoria si falló la inserción en productos para evitar registros huérfanos
+        this.brickTypes = this.brickTypes.filter((item) => item.id !== newBt.id);
+        this.saveBrickTypesToStorage();
+        if (typeof window !== "undefined") {
+          window.dispatchEvent(new CustomEvent("erp_brick_types_updated"));
+        }
+        return;
+      }
+
+      const confirmedId = (btRes.record as { id?: string } | undefined)?.id || newBt.id;
+      if (confirmedId !== newBt.id) {
+        newBt.id = confirmedId;
+        this.saveBrickTypesToStorage();
+      }
+
+      // 2. Solo después de confirmar que el producto existe en BD, inicializar stock en 0
+      const locations: InventoryLocation[] = ["patio_secado", "horno", "bodega_terminado"];
+      for (const loc of locations) {
+        const stockRow: InventoryStock = {
+          id: genUUID(),
+          brick_type_id: confirmedId,
+          location: loc,
+          quantity: 0,
+        };
+        this.stock.push(stockRow);
+        await supabaseSync.pushChangeDetailed("inventory_stock", "insert", stockRow, stockRow.id);
+      }
+      this.saveCachedList("erp_inventory_stock", this.stock);
+
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new CustomEvent("erp_brick_types_updated"));
+        window.dispatchEvent(new CustomEvent("erp_inventory_updated"));
+        window.dispatchEvent(new CustomEvent("erp_sync_completed"));
+      }
+    })();
 
     AuditLogger.log({
       action: "CREATE",
@@ -800,6 +833,10 @@ class MemoryStore {
     // Sincronización automática a Supabase
     supabaseSync.pushChange("brick_types", "update", updates, id);
 
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new CustomEvent("erp_brick_types_updated"));
+    }
+
     AuditLogger.log({
       action: "UPDATE",
       severity: "medium",
@@ -810,6 +847,36 @@ class MemoryStore {
     });
 
     return this.brickTypes[idx];
+  }
+
+  deleteBrickType(id: string, skipSync = false): boolean {
+    const idx = this.brickTypes.findIndex((bt) => bt.id === id);
+    if (idx === -1) return false;
+    const deletedName = this.brickTypes[idx].name;
+    this.brickTypes.splice(idx, 1);
+    this.saveBrickTypesToStorage();
+    this.stock = this.stock.filter((s) => s.brick_type_id !== id);
+    this.saveCachedList("erp_inventory_stock", this.stock);
+
+    if (!skipSync) {
+      supabaseSync.pushChange("brick_types", "delete", undefined, id);
+    }
+
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new CustomEvent("erp_brick_types_updated"));
+      window.dispatchEvent(new CustomEvent("erp_inventory_updated"));
+    }
+
+    AuditLogger.log({
+      action: "DELETE",
+      severity: "high",
+      module: "inventario",
+      entity_id: id,
+      description: `Eliminación de producto del catálogo: ${deletedName}`,
+      details: { id, name: deletedName },
+    });
+
+    return true;
   }
 
   getNextFolioNumber(): string {
@@ -1009,11 +1076,13 @@ class MemoryStore {
     }
   }
 
-  addInventoryMovement(m: Omit<InventoryMovement, "id" | "created_at">): InventoryMovement {
+  addInventoryMovement(
+    m: Omit<InventoryMovement, "id" | "created_at"> & { created_at?: string }
+  ): InventoryMovement {
     const movement: InventoryMovement = {
       ...m,
       id: genUUID(),
-      created_at: new Date().toISOString(),
+      created_at: m.created_at || new Date().toISOString(),
     };
     this.movements.unshift(movement);
 
@@ -1150,9 +1219,20 @@ class MemoryStore {
         active: true,
       };
       result = this.cityDiscounts[existingIdx];
+      this.saveCachedList("erp_city_discounts", this.cityDiscounts);
+      supabaseSync.pushChange(
+        "city_discounts",
+        "update",
+        {
+          discount_percentage,
+          description: result.description,
+          active: true,
+        },
+        result.id
+      );
     } else {
       const newCd: CityDiscount = {
-        id: `cd-${Date.now()}`,
+        id: genUUID(),
         city: cleanCity,
         discount_percentage,
         description: description || `Descuento especial ${cleanCity}`,
@@ -1160,6 +1240,8 @@ class MemoryStore {
       };
       this.cityDiscounts.push(newCd);
       result = newCd;
+      this.saveCachedList("erp_city_discounts", this.cityDiscounts);
+      supabaseSync.pushChange("city_discounts", "insert", newCd, newCd.id);
     }
 
     AuditLogger.log({
@@ -1175,6 +1257,7 @@ class MemoryStore {
 
   deleteCityDiscount(id: string, skipSync = false): void {
     this.cityDiscounts = this.cityDiscounts.filter((cd) => cd.id !== id);
+    this.saveCachedList("erp_city_discounts", this.cityDiscounts);
     if (!skipSync) {
       supabaseSync.pushChange("city_discounts", "delete", undefined, id);
     }
@@ -2575,6 +2658,347 @@ class MemoryStore {
     });
 
     return this.hornoCycles[idx];
+  }
+
+  private toHornoMovementTimestamp(dateStr: string): string {
+    if (!dateStr) return new Date().toISOString();
+    const today = new Date().toISOString().split("T")[0];
+    if (dateStr === today) return new Date().toISOString();
+    return `${dateStr}T12:00:00.000Z`;
+  }
+
+  registerDailyHornoEnhorne(params: {
+    hornoNumber: string;
+    fecha: string;
+    brickTypeId: string;
+    quantity: number;
+    userId?: string;
+    userName?: string;
+  }): { success: boolean; error?: string; cycle?: HornoCycle } {
+    const qty = Math.floor(Number(params.quantity) || 0);
+    if (qty <= 0) {
+      return { success: false, error: "La cantidad a enhornar debe ser mayor a 0." };
+    }
+
+    const brick = this.brickTypes.find((b) => b.id === params.brickTypeId);
+    const brickName = brick?.name || "Ladrillo";
+
+    let activeCycle = this.hornoCycles.find(
+      (c) => c.horno_number === params.hornoNumber && c.status !== "finalizado"
+    );
+
+    if (activeCycle) {
+      const currentItems: HornoCycleItem[] =
+        activeCycle.items && activeCycle.items.length > 0
+          ? activeCycle.items.map((it) => ({ ...it }))
+          : [
+              {
+                brick_type_id: activeCycle.brick_type_id,
+                brick_name:
+                  this.brickTypes.find((b) => b.id === activeCycle!.brick_type_id)?.name || "Ladrillo",
+                cantidad_ingreso: activeCycle.cantidad_ingreso,
+              },
+            ];
+
+      const existingItem = currentItems.find((it) => it.brick_type_id === params.brickTypeId);
+      if (existingItem) {
+        existingItem.cantidad_ingreso += qty;
+      } else {
+        currentItems.push({
+          brick_type_id: params.brickTypeId,
+          brick_name: brickName,
+          cantidad_ingreso: qty,
+        });
+      }
+
+      activeCycle.items = currentItems;
+      activeCycle.cantidad_ingreso = currentItems.reduce((s, it) => s + (it.cantidad_ingreso || 0), 0);
+      this.saveCachedList("erp_horno_cycles", this.hornoCycles);
+      supabaseSync.pushChange(
+        "horno_cycles",
+        "update",
+        {
+          items: activeCycle.items,
+          cantidad_ingreso: activeCycle.cantidad_ingreso,
+        },
+        activeCycle.id
+      );
+    } else {
+      const nextFolioNum = 200 + this.hornoCycles.length + 1;
+      const quemadorId =
+        this.employees.find(
+          (e) =>
+            e.active &&
+            (e.position.toLowerCase().includes("quemador") || e.position.toLowerCase().includes("horno"))
+        )?.id ||
+        this.employees[0]?.id ||
+        "";
+
+      const newCycle: HornoCycle = {
+        id: genUUID(),
+        folio: `HRN-${String(nextFolioNum).padStart(4, "0")}`,
+        horno_number: params.hornoNumber,
+        fecha_ingreso: params.fecha,
+        hora_ingreso: new Date().toTimeString().substring(0, 5),
+        brick_type_id: params.brickTypeId,
+        cantidad_ingreso: qty,
+        items: [
+          {
+            brick_type_id: params.brickTypeId,
+            brick_name: brickName,
+            cantidad_ingreso: qty,
+          },
+        ],
+        quemador_id: quemadorId,
+        combustible: "Gas Natural & Biomasa",
+        temperatura_estimada: 950,
+        status: "en_quema",
+        supervisor: params.userName || undefined,
+        created_at: new Date().toISOString(),
+      };
+      this.hornoCycles.unshift(newCycle);
+      activeCycle = newCycle;
+      this.saveCachedList("erp_horno_cycles", this.hornoCycles);
+      if (quemadorId) {
+        supabaseSync.pushChange("horno_cycles", "insert", newCycle, newCycle.id);
+      }
+    }
+
+    // Descuenta de Patio Secado y suma a En Horno
+    this.addInventoryMovement({
+      brick_type_id: params.brickTypeId,
+      movement_type: "traslado",
+      quantity: qty,
+      from_location: "patio_secado",
+      to_location: "horno",
+      reference_id: activeCycle.id,
+      reference_type: `horno_ingreso:${params.hornoNumber}`,
+      created_by: params.userId,
+      created_at: this.toHornoMovementTimestamp(params.fecha),
+    });
+
+    this.syncHornoStockWithCycles();
+    this.saveCachedList("erp_inventory_stock", this.stock);
+    this.reconcileProductionOrders();
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new CustomEvent("erp_inventory_updated"));
+    }
+
+    AuditLogger.log({
+      action: "CREATE",
+      severity: "medium",
+      module: "produccion_hornos",
+      entity_id: activeCycle.id,
+      description: `Enhorne diario en ${params.hornoNumber} (${params.fecha}): +${qty.toLocaleString()} unid. de ${brickName}`,
+      details: {
+        horno: params.hornoNumber,
+        fecha: params.fecha,
+        brick_type_id: params.brickTypeId,
+        quantity: qty,
+        user: params.userName,
+      },
+    });
+
+    return { success: true, cycle: activeCycle };
+  }
+
+  registerDailyHornoDeshorne(params: {
+    hornoNumber: string;
+    fecha: string;
+    brickTypeId: string;
+    primeraQty: number;
+    mermaQty: number;
+    userId?: string;
+    userName?: string;
+  }): { success: boolean; error?: string } {
+    const primera = Math.max(0, Math.floor(Number(params.primeraQty) || 0));
+    const merma = Math.max(0, Math.floor(Number(params.mermaQty) || 0));
+    const total = primera + merma;
+
+    if (total <= 0) {
+      return { success: false, error: "Ingresa una cantidad de Primera o Merma mayor a 0." };
+    }
+
+    const activeCycles = this.hornoCycles.filter(
+      (c) => c.horno_number === params.hornoNumber && c.status !== "finalizado"
+    );
+
+    const brickName = this.brickTypes.find((b) => b.id === params.brickTypeId)?.name || "Ladrillo";
+
+    let remainingToDeduct = total;
+    let referenceId = activeCycles[0]?.id;
+
+    for (const cycle of activeCycles) {
+      if (remainingToDeduct <= 0) break;
+      const items: HornoCycleItem[] =
+        cycle.items && cycle.items.length > 0
+          ? cycle.items.map((it) => ({ ...it }))
+          : [
+              {
+                brick_type_id: cycle.brick_type_id,
+                brick_name:
+                  this.brickTypes.find((b) => b.id === cycle.brick_type_id)?.name || "Ladrillo",
+                cantidad_ingreso: cycle.cantidad_ingreso,
+              },
+            ];
+
+      const item = items.find((it) => it.brick_type_id === params.brickTypeId);
+      if (!item || item.cantidad_ingreso <= 0) continue;
+
+      const deductHere = Math.min(item.cantidad_ingreso, remainingToDeduct);
+      item.cantidad_ingreso -= deductHere;
+      remainingToDeduct -= deductHere;
+      referenceId = cycle.id;
+
+      const cleanedItems = items.filter((it) => it.cantidad_ingreso > 0);
+      const remainingTotal = cleanedItems.reduce((s, it) => s + it.cantidad_ingreso, 0);
+
+      if (remainingTotal <= 0) {
+        cycle.items = items;
+        cycle.status = "finalizado";
+        cycle.fecha_salida = params.fecha;
+        cycle.hora_salida = new Date().toTimeString().substring(0, 5);
+        cycle.cantidad_salida_primera = (cycle.cantidad_salida_primera || 0) + primera;
+        cycle.cantidad_merma = (cycle.cantidad_merma || 0) + merma;
+        cycle.total_salida = (cycle.total_salida || 0) + total;
+        cycle.supervisor = params.userName || cycle.supervisor;
+        supabaseSync.pushChange(
+          "horno_cycles",
+          "update",
+          {
+            status: "finalizado",
+            fecha_salida: cycle.fecha_salida,
+            hora_salida: cycle.hora_salida,
+            cantidad_salida_primera: cycle.cantidad_salida_primera,
+            cantidad_merma: cycle.cantidad_merma,
+            total_salida: cycle.total_salida,
+          },
+          cycle.id
+        );
+      } else {
+        cycle.items = cleanedItems;
+        cycle.brick_type_id = cleanedItems[0].brick_type_id;
+        cycle.cantidad_ingreso = remainingTotal;
+        cycle.cantidad_salida_primera = (cycle.cantidad_salida_primera || 0) + primera;
+        cycle.cantidad_merma = (cycle.cantidad_merma || 0) + merma;
+        supabaseSync.pushChange(
+          "horno_cycles",
+          "update",
+          {
+            brick_type_id: cycle.brick_type_id,
+            items: cycle.items,
+            cantidad_ingreso: cycle.cantidad_ingreso,
+            cantidad_salida_primera: cycle.cantidad_salida_primera,
+            cantidad_merma: cycle.cantidad_merma,
+          },
+          cycle.id
+        );
+      }
+    }
+
+    // Si fue un deshorne directo sin ciclo previo activo, registrar el ciclo finalizado en el historial
+    if (!referenceId) {
+      const nextFolioNum = 200 + this.hornoCycles.length + 1;
+      const quemadorId =
+        this.employees.find(
+          (e) =>
+            e.active &&
+            (e.position.toLowerCase().includes("quemador") || e.position.toLowerCase().includes("horno"))
+        )?.id ||
+        this.employees[0]?.id ||
+        "";
+
+      const directCycle: HornoCycle = {
+        id: genUUID(),
+        folio: `HRN-${String(nextFolioNum).padStart(4, "0")}`,
+        horno_number: params.hornoNumber,
+        fecha_ingreso: params.fecha,
+        hora_ingreso: new Date().toTimeString().substring(0, 5),
+        fecha_salida: params.fecha,
+        hora_salida: new Date().toTimeString().substring(0, 5),
+        brick_type_id: params.brickTypeId,
+        cantidad_ingreso: total,
+        cantidad_salida_primera: primera,
+        cantidad_salida_segunda: 0,
+        cantidad_merma: merma,
+        total_salida: total,
+        rendimiento_pct: total > 0 ? Number(((primera / total) * 100).toFixed(1)) : 0,
+        merma_pct: total > 0 ? Number(((merma / total) * 100).toFixed(1)) : 0,
+        items: [
+          {
+            brick_type_id: params.brickTypeId,
+            brick_name: brickName,
+            cantidad_ingreso: total,
+            cantidad_salida_primera: primera,
+            cantidad_merma: merma,
+          },
+        ],
+        quemador_id: quemadorId,
+        combustible: "Gas Natural & Biomasa",
+        temperatura_estimada: 950,
+        status: "finalizado",
+        supervisor: params.userName || undefined,
+        created_at: new Date().toISOString(),
+      };
+      this.hornoCycles.unshift(directCycle);
+      referenceId = directCycle.id;
+      if (quemadorId) {
+        supabaseSync.pushChange("horno_cycles", "insert", directCycle, directCycle.id);
+      }
+    }
+
+    this.saveCachedList("erp_horno_cycles", this.hornoCycles);
+
+    const timestamp = this.toHornoMovementTimestamp(params.fecha);
+    if (primera > 0) {
+      this.addInventoryMovement({
+        brick_type_id: params.brickTypeId,
+        movement_type: "traslado",
+        quantity: primera,
+        from_location: "horno",
+        to_location: "bodega_terminado",
+        reference_id: referenceId,
+        reference_type: `horno_salida:${params.hornoNumber}`,
+        created_by: params.userId,
+        created_at: timestamp,
+      });
+    }
+    if (merma > 0) {
+      this.addInventoryMovement({
+        brick_type_id: params.brickTypeId,
+        movement_type: "salida",
+        quantity: merma,
+        from_location: "horno",
+        reference_id: referenceId,
+        reference_type: `horno_merma:${params.hornoNumber}`,
+        created_by: params.userId,
+        created_at: timestamp,
+      });
+    }
+
+    this.syncHornoStockWithCycles();
+    this.reconcileProductionOrders();
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new CustomEvent("erp_inventory_updated"));
+    }
+
+    AuditLogger.log({
+      action: "UPDATE",
+      severity: "high",
+      module: "produccion_hornos",
+      entity_id: referenceId,
+      description: `Deshorne diario en ${params.hornoNumber} (${params.fecha}): ${primera.toLocaleString()} Primera + ${merma.toLocaleString()} Merma de ${brickName}`,
+      details: {
+        horno: params.hornoNumber,
+        fecha: params.fecha,
+        brick_type_id: params.brickTypeId,
+        primera,
+        merma,
+        user: params.userName,
+      },
+    });
+
+    return { success: true };
   }
 }
 

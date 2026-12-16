@@ -78,6 +78,7 @@ export const DEFAULT_ROLE_MODULES: Record<UserRole, string[]> = {
   admin: getAllModuleHrefs(),
   cajero: [
     "/",
+    "/empleados",
     "/ventas/clientes",
     "/ventas/pedidos",
     "/entregas",

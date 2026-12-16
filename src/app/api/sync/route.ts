@@ -29,13 +29,23 @@ const ALLOWED_SYNC_TABLES = new Set([
 function canMutateTable(role: UserRole, table: string, action: string): boolean {
   if (!ALLOWED_SYNC_TABLES.has(table)) return false;
   if (role === "superadmin") return true;
-  if (action === "delete" && !canEditOrDelete(role)) return false;
+  if (
+    action === "delete" &&
+    !canEditOrDelete(role) &&
+    !(table === "customers" && role === "entrega_recepcion")
+  ) {
+    return false;
+  }
 
   switch (table) {
     case "employees":
       return canPerformAction(role, "employees.manage");
-    case "payroll_periods":
     case "payroll_details":
+      return (
+        canPerformAction(role, "payroll.manage") ||
+        ((action === "insert" || action === "delete") && canPerformAction(role, "employees.manage"))
+      );
+    case "payroll_periods":
     case "employee_advances":
     case "employee_settlements":
       return canPerformAction(role, "payroll.manage");
@@ -50,7 +60,7 @@ function canMutateTable(role: UserRole, table: string, action: string): boolean 
     case "patio_despachos":
       return canPerformAction(role, "deliveries.manage") || canPerformAction(role, "production.record") || canPerformAction(role, "sales.create");
     case "city_discounts":
-      return canPerformAction(role, "employees.manage");
+      return canPerformAction(role, "employees.manage") || canPerformAction(role, "sales.create");
     case "inventory_stock":
     case "inventory_movements":
       return (
@@ -422,7 +432,12 @@ export async function POST(request: Request) {
         }
       } else if (action === "insert" && data) {
         const clean = sanitizePayload(table, data);
-        const { data: inserted, error } = await admin.from(table).insert(clean).select().single();
+        let { data: inserted, error } = await admin.from(table).insert(clean).select().single();
+        if (error?.code === "PGRST204" && table === "employees" && error.message?.includes("'phone'")) {
+          const { phone: _omit, ...withoutPhone } = clean;
+          void _omit;
+          ({ data: inserted, error } = await admin.from(table).insert(withoutPhone).select().single());
+        }
         if (error) {
           console.error(`Error inserting into ${table}:`, error);
           const formatted = formatSupabaseError(table, error);
@@ -481,6 +496,18 @@ export async function POST(request: Request) {
           query = query.match(match);
         }
         const { data: updated, error } = await query.select().single();
+        if (error?.code === "PGRST204" && table === "employees" && error.message?.includes("'phone'")) {
+          const { phone: _omit, ...withoutPhone } = clean;
+          void _omit;
+          let fallbackQuery = admin.from(table).update(withoutPhone);
+          if (id) fallbackQuery = fallbackQuery.eq("id", id);
+          else if (match) fallbackQuery = fallbackQuery.match(match);
+          const fallbackRes = await fallbackQuery.select().single();
+          if (!fallbackRes.error) {
+            results.push({ table, action, success: true, record: fallbackRes.data });
+            continue;
+          }
+        }
         if (error) {
           console.error(`Error updating ${table}:`, error);
           const formatted = formatSupabaseError(table, error);

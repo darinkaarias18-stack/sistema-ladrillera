@@ -53,10 +53,9 @@ interface DailyBrickKardex {
 import { getTodayDateString } from "@/lib/dates";
 
 const ADJUSTMENT_REASONS = [
-  "Rotura en bodega",
-  "Diferencia de conteo físico",
-  "Uso interno en planta",
-  "Saldo inicial",
+  "Merma / Rotura en patio",
+  "Carga de Saldo Inicial",
+  "Corrección por conteo físico",
 ];
 
 export default function InventarioPage() {
@@ -82,7 +81,7 @@ export default function InventarioPage() {
   const [quantity, setQuantity] = useState<number>(500);
   const [fromLoc, setFromLoc] = useState<InventoryLocation>("bodega_terminado");
   const [toLoc, setToLoc] = useState<InventoryLocation>("bodega_terminado");
-  const [reason, setReason] = useState<string>("Rotura en bodega");
+  const [reason, setReason] = useState<string>("");
   const [notes, setNotes] = useState<string>("");
   const [modalError, setModalError] = useState<string | null>(null);
 
@@ -95,8 +94,11 @@ export default function InventarioPage() {
     setMovements(store.getInventoryMovements());
     setSales(store.getSales());
     setCurrentRole(store.getCurrentRole());
-    if (bts.length > 0 && !formBrickId) {
+    if (bts.length > 0 && (!formBrickId || !bts.some((b) => b.id === formBrickId))) {
       setFormBrickId(bts[0].id);
+    }
+    if (selectedBrickId !== "todos" && !bts.some((b) => b.id === selectedBrickId)) {
+      setSelectedBrickId("todos");
     }
   };
 
@@ -118,15 +120,31 @@ export default function InventarioPage() {
       "erp_orders_updated",
       "erp_sales_updated",
     ];
+    const handleStorage = (e: StorageEvent) => {
+      if (
+        !e.key ||
+        e.key === "erp_brick_types" ||
+        e.key === "erp_inventory_stock" ||
+        e.key === "erp_horno_cycles"
+      ) {
+        loadData();
+      }
+    };
+    const handleFocus = () => loadData();
+
     events.forEach((ev) => window.addEventListener(ev, loadData));
     window.addEventListener("erp_role_changed", handleRoleChange);
+    window.addEventListener("storage", handleStorage);
+    window.addEventListener("focus", handleFocus);
     return () => {
       events.forEach((ev) => window.removeEventListener(ev, loadData));
       window.removeEventListener("erp_role_changed", handleRoleChange);
+      window.removeEventListener("storage", handleStorage);
+      window.removeEventListener("focus", handleFocus);
     };
   }, []);
 
-  const isSuperAdmin = currentRole === "superadmin" || currentRole === "admin";
+  const isSuperAdmin = currentRole === "superadmin";
 
   // 1. Obtener todas las fechas con actividad registrada (Vaciados, Hornos, Ventas o Movimientos) + Hoy
   const availableDates = useMemo(() => {
@@ -347,21 +365,11 @@ export default function InventarioPage() {
       setModalError("Debes seleccionar un motivo obligatorio para el ajuste de inventario.");
       return;
     }
-    if (!notes.trim()) {
-      setModalError("Debes escribir una observación obligatoria antes de guardar el ajuste.");
+    if (notes.trim().length < 10) {
+      setModalError("Las observaciones / justificación deben tener al menos 10 caracteres.");
       return;
     }
 
-    const movement = store.addInventoryMovement({
-      brick_type_id: formBrickId,
-      movement_type: movementType,
-      quantity,
-      from_location: movementType === "entrada" ? null : fromLoc,
-      to_location: movementType === "salida" ? null : toLoc,
-      reference_type: `ajuste_inventario: ${reason}`,
-    });
-
-    const btName = brickTypes.find((b) => b.id === formBrickId)?.name || formBrickId;
     let currentUserName = "Usuario Sistema";
     if (typeof window !== "undefined") {
       const cached = localStorage.getItem("erp_current_user");
@@ -372,6 +380,18 @@ export default function InventarioPage() {
         } catch {}
       }
     }
+
+    const movement = store.addInventoryMovement({
+      brick_type_id: formBrickId,
+      movement_type: movementType,
+      quantity,
+      from_location: movementType === "entrada" ? null : fromLoc,
+      to_location: movementType === "salida" ? null : toLoc,
+      reference_type: `ajuste_inventario | Motivo: ${reason} | Obs: ${notes.trim()}`,
+      created_by: currentUserName,
+    });
+
+    const btName = brickTypes.find((b) => b.id === formBrickId)?.name || formBrickId;
 
     const nowDateTime = new Date().toLocaleString("es-BO");
     AuditLogger.log({
@@ -395,11 +415,16 @@ export default function InventarioPage() {
       },
     });
 
+    setReason("");
     setNotes("");
     setModalError(null);
     setIsModalOpen(false);
     loadData();
   };
+
+  const isAdjustmentFormValid = Boolean(
+    formBrickId && quantity > 0 && reason.trim() && notes.trim().length >= 10
+  );
 
   const handlePrintReport = () => {
     setIsPrintModalOpen(true);
@@ -432,13 +457,15 @@ export default function InventarioPage() {
               {isSuperAdmin && (
                 <button
                   onClick={() => {
+                    setReason("");
+                    setNotes("");
                     setModalError(null);
                     setIsModalOpen(true);
                   }}
-                  className="inline-flex items-center space-x-2 bg-white text-orange-700 hover:bg-orange-50 font-bold px-5 py-2.5 rounded-xl shadow-md transition-all transform active:scale-95 cursor-pointer"
+                  className="inline-flex items-center space-x-2 bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 hover:border-slate-400 font-medium text-xs px-4 py-2.5 rounded-xl transition cursor-pointer"
                 >
-                  <ArrowRightLeft className="w-4 h-4" />
-                  <span>Ajuste de Inventario</span>
+                  <ArrowRightLeft className="w-4 h-4 text-slate-500" />
+                  <span>Registro de Inventario</span>
                 </button>
               )}
             </>
@@ -953,7 +980,7 @@ export default function InventarioPage() {
             <div className="sticky top-16 z-10 px-6 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-900 text-white shrink-0">
               <div className="flex items-center space-x-2">
                 <ArrowRightLeft className="w-5 h-5 text-orange-400" />
-                <h3 className="font-semibold text-sm">Ajuste de Inventario (Conteo / Merma)</h3>
+                <h3 className="font-semibold text-sm">Registro de Inventario (Conteo / Merma)</h3>
               </div>
               <button onClick={() => setIsModalOpen(false)} className="text-slate-400 hover:text-white cursor-pointer">
                 <X className="w-5 h-5" />
@@ -1010,7 +1037,7 @@ export default function InventarioPage() {
                   </div>
 
                   <div>
-                    <label className="block font-semibold text-slate-700 mb-1.5">Motivo del Ajuste / Salida *</label>
+                    <label className="block font-semibold text-slate-700 mb-1.5">Motivo *</label>
                     <select
                       required
                       value={reason}
@@ -1027,13 +1054,19 @@ export default function InventarioPage() {
                   </div>
 
                   <div className="md:col-span-2">
-                    <label className="block font-semibold text-slate-700 mb-1.5">Observaciones *</label>
+                    <div className="flex items-center justify-between mb-1.5">
+                      <label className="block font-semibold text-slate-700">Observaciones / Justificación *</label>
+                      <span className={`text-[11px] font-medium ${notes.trim().length >= 10 ? "text-emerald-600" : "text-slate-400"}`}>
+                        {notes.trim().length}/10 caracteres mín.
+                      </span>
+                    </div>
                     <input
                       required
+                      minLength={10}
                       type="text"
                       value={notes}
                       onChange={(e) => setNotes(e.target.value)}
-                      placeholder="Ej: Detalle del conteo físico o lote afectado"
+                      placeholder="Describe el motivo o detalle del ajuste (mínimo 10 caracteres)"
                       className="w-full px-3.5 py-2.5 border border-slate-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-orange-500"
                     />
                   </div>
@@ -1055,7 +1088,8 @@ export default function InventarioPage() {
                   </button>
                   <button
                     type="submit"
-                    className="px-7 py-2.5 bg-orange-600 hover:bg-orange-500 text-white font-bold rounded-lg shadow-sm text-sm cursor-pointer"
+                    disabled={!isAdjustmentFormValid}
+                    className="px-7 py-2.5 bg-orange-600 hover:bg-orange-500 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-orange-600 text-white font-bold rounded-lg shadow-sm text-sm cursor-pointer"
                   >
                     Confirmar Registro
                   </button>

@@ -10,6 +10,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { brickTypeSchema, BrickTypeInput } from "@/lib/validations/production.schema";
 import { getBrickImageUrl } from "@/lib/brick-images";
+import { supabaseSync } from "@/lib/supabase-sync";
 
 const MAX_IMAGE_BYTES = 256000; // 250 KB estrictos
 
@@ -198,6 +199,31 @@ export default function CatalogoProductosPage() {
     setTimeout(() => setEditSuccessMsg(null), 4500);
   };
 
+  const handleDeleteBrick = async (brick: BrickType) => {
+    if (
+      !window.confirm(
+        `¿Estás seguro de eliminar el producto "${brick.name}" del catálogo? Esta acción no se puede deshacer.`
+      )
+    ) {
+      return;
+    }
+
+    const res = await supabaseSync.pushChangeDetailed("brick_types", "delete", undefined, brick.id);
+    if (!res.success) {
+      window.alert(
+        `No se pudo eliminar "${brick.name}" en la base de datos:\n\n${
+          res.error || "El producto tiene registros asociados en producción, inventario o ventas."
+        }`
+      );
+      return;
+    }
+
+    store.deleteBrickType(brick.id, true);
+    loadData();
+    setEditSuccessMsg(`✓ Producto "${brick.name}" eliminado del catálogo.`);
+    setTimeout(() => setEditSuccessMsg(null), 4500);
+  };
+
   const {
     register,
     handleSubmit,
@@ -383,6 +409,14 @@ export default function CatalogoProductosPage() {
                         aria-label={`Editar ${bt.name}`}
                       >
                         <Pencil className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        onClick={() => handleDeleteBrick(bt)}
+                        className="p-1.5 rounded-lg text-slate-500 hover:text-red-600 bg-slate-50 hover:bg-red-50 border border-slate-200 hover:border-red-300 transition shadow-2xs cursor-pointer"
+                        title="Eliminar producto del catálogo"
+                        aria-label={`Eliminar ${bt.name}`}
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
                       </button>
                     </div>
                   </div>

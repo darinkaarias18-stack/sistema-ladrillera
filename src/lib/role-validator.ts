@@ -93,6 +93,8 @@ export const ROLE_PERMISSIONS: Record<UserRole, PermissionAction[]> = {
     "reports.view",
   ],
   cajero: [
+    "employees.view",
+    "employees.manage",
     "sales.view",
     "sales.create",
     "deliveries.view",
@@ -211,7 +213,7 @@ export function canAccessRoute(
 export function canEditOrDelete(role?: UserRole | string | null): boolean {
   if (!role) return false;
   const normalized = role.toLowerCase();
-  return normalized === "superadmin" || normalized === "admin" || normalized === "cajero";
+  return normalized === "superadmin" || normalized === "admin" || normalized === "cajero" || normalized === "cajera";
 }
 
 /**
@@ -225,9 +227,11 @@ export function canAccessAuditLogs(role?: UserRole | string | null): boolean {
 /**
  * Valida si un rol tiene permiso para ejecutar una acción específica
  */
-export function canPerformAction(role: UserRole, permission: PermissionAction): boolean {
-  if (role === "superadmin") return true;
-  const permissions = ROLE_PERMISSIONS[role] || [];
+export function canPerformAction(role: UserRole | string, permission: PermissionAction): boolean {
+  const normalizedRaw = (role || "").toLowerCase();
+  const normalized = (normalizedRaw === "cajera" ? "cajero" : normalizedRaw) as UserRole;
+  if (normalized === "superadmin") return true;
+  const permissions = ROLE_PERMISSIONS[normalized] || [];
   return permissions.includes(permission);
 }
 

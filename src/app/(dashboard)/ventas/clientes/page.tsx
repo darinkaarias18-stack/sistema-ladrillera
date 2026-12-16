@@ -9,7 +9,6 @@ import { Customer, CityDiscount } from "@/types/database.types";
 import { useEffect, useState } from "react";
 import { Plus, Users, X, Phone, MapPin, Percent, Settings2, CheckCircle2, Tag, Building2, Trash2, Pencil } from "lucide-react";
 import { useForm } from "react-hook-form";
-import { createClient } from "@/lib/supabase/client";
 import { canEditOrDelete } from "@/lib/role-validator";
 import { getCurrentUserSession } from "@/actions/auth";
 import { supabaseSync } from "@/lib/supabase-sync";
@@ -54,7 +53,7 @@ export default function ClientesPage() {
       phone: "",
       address: "",
       city: "Santa Cruz",
-      department: "Santa Cruz",
+      department: "",
     },
   });
 
@@ -105,24 +104,35 @@ export default function ClientesPage() {
       setCurrentUserRole(newRole);
     };
 
+    const handleCustomersUpdated = () => {
+      loadData();
+    };
+
     window.addEventListener("erp_role_changed", handleRoleChanged);
+    window.addEventListener("erp_customers_updated", handleCustomersUpdated);
+    window.addEventListener("erp_sync_completed", handleCustomersUpdated);
     return () => {
       window.removeEventListener("erp_role_changed", handleRoleChanged);
+      window.removeEventListener("erp_customers_updated", handleCustomersUpdated);
+      window.removeEventListener("erp_sync_completed", handleCustomersUpdated);
     };
   }, [search]);
 
-  const allowEditOrDelete = canEditOrDelete(currentUserRole);
+  const allowEditOrDelete =
+    canEditOrDelete(currentUserRole) ||
+    currentUserRole?.toLowerCase() === "entrega_recepcion";
 
   const openCreateModal = () => {
     setEditingCustomer(null);
-    setCityDiscounts(store.getCityDiscounts());
+    const discounts = store.getCityDiscounts();
+    setCityDiscounts(discounts);
     reset({
       name: "",
       tax_id: "",
       phone: "",
       address: "",
-      city: "Santa Cruz",
-      department: "Santa Cruz",
+      city: discounts[0]?.city || "Otra Ciudad",
+      department: "",
     });
     setIsModalOpen(true);
   };
@@ -136,7 +146,7 @@ export default function ClientesPage() {
     setValue("phone", cust.phone || "");
     setValue("address", cust.address || "");
     setValue("city", cust.city || "Santa Cruz");
-    setValue("department", cust.department || "Santa Cruz");
+    setValue("department", cust.department || "");
     setIsModalOpen(true);
   };
 
@@ -168,7 +178,7 @@ export default function ClientesPage() {
     }
   };
 
-  const onSubmit = async (data: CustomerInput) => {
+  const onSubmit = (data: CustomerInput) => {
     if (editingCustomer) {
       store.updateCustomer(editingCustomer.id, {
         name: data.name,
@@ -176,19 +186,8 @@ export default function ClientesPage() {
         phone: data.phone,
         address: data.address,
         city: data.city || "Santa Cruz",
-        department: data.department || "Santa Cruz",
+        department: data.department?.trim() || undefined,
       });
-      try {
-        const supabase = createClient();
-        await supabase.from("customers").update({
-          name: data.name,
-          tax_id: data.tax_id?.trim() || null,
-          phone: data.phone,
-          address: `${data.address || ""}${data.city ? `, ${data.city}` : ""}`.trim()
-        }).or(`name.eq.${editingCustomer.name},id.eq.${editingCustomer.id}`);
-      } catch (err) {
-        console.error("Error al actualizar cliente en Supabase:", err);
-      }
     } else {
       store.addCustomer({
         name: data.name,
@@ -196,19 +195,8 @@ export default function ClientesPage() {
         phone: data.phone,
         address: data.address,
         city: data.city || "Santa Cruz",
-        department: data.department || "Santa Cruz",
+        department: data.department?.trim() || undefined,
       });
-      try {
-        const supabase = createClient();
-        await supabase.from("customers").insert({
-          name: data.name,
-          tax_id: data.tax_id?.trim() || null,
-          phone: data.phone,
-          address: `${data.address || ""}${data.city ? `, ${data.city}` : ""}`.trim()
-        });
-      } catch (err) {
-        console.error("Error al insertar cliente en Supabase:", err);
-      }
     }
     setIsModalOpen(false);
     setEditingCustomer(null);
@@ -218,7 +206,7 @@ export default function ClientesPage() {
       phone: "",
       address: "",
       city: "Santa Cruz",
-      department: "Santa Cruz",
+      department: "",
     });
     loadData();
   };
@@ -230,11 +218,14 @@ export default function ClientesPage() {
       alert("Por favor ingresa el nombre de la ciudad.");
       return;
     }
-    store.saveCityDiscount(
+    const saved = store.saveCityDiscount(
       discountForm.city.trim(),
       Number(discountForm.discount_percentage),
       discountForm.description.trim()
     );
+    if (isModalOpen) {
+      setValue("city", saved.city);
+    }
     setDiscountForm({ city: "", discount_percentage: 5, description: "" });
     loadData();
   };
@@ -507,11 +498,20 @@ export default function ClientesPage() {
                       {...register("city", { required: "La ciudad es obligatoria" })}
                       className="w-full px-3.5 py-2.5 border border-slate-300 rounded-lg text-sm font-semibold focus:ring-2 focus:ring-orange-500 bg-white cursor-pointer"
                     >
-                      {cityDiscounts.map((cd) => (
-                        <option key={cd.id} value={cd.city}>
-                          {cd.city} {cd.discount_percentage > 0 ? `(${cd.discount_percentage}% de descuento)` : "(Tarifa base)"}
-                        </option>
-                      ))}
+                      {cityDiscounts
+                        .filter((cd) => cd.active !== false)
+                        .map((cd) => (
+                          <option key={cd.id} value={cd.city}>
+                            {cd.city} {cd.discount_percentage > 0 ? `(${cd.discount_percentage}% de descuento)` : "(Tarifa base)"}
+                          </option>
+                        ))}
+                      {editingCustomer?.city &&
+                        editingCustomer.city !== "Otra Ciudad" &&
+                        !cityDiscounts.some(
+                          (cd) => cd.active !== false && cd.city.toLowerCase() === editingCustomer.city?.toLowerCase()
+                        ) && (
+                          <option value={editingCustomer.city}>{editingCustomer.city}</option>
+                        )}
                       <option value="Otra Ciudad">Otra Ciudad...</option>
                     </select>
 
@@ -528,21 +528,13 @@ export default function ClientesPage() {
                   </div>
 
                   <div>
-                    <label className="block font-bold text-slate-700 mb-1.5">Departamento</label>
-                    <select
+                    <label className="block font-bold text-slate-700 mb-1.5">Ubicación</label>
+                    <input
+                      type="text"
                       {...register("department")}
-                      className="w-full px-3.5 py-2.5 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-orange-500 bg-white cursor-pointer"
-                    >
-                      <option value="Santa Cruz">Santa Cruz</option>
-                      <option value="La Paz">La Paz</option>
-                      <option value="Cochabamba">Cochabamba</option>
-                      <option value="Oruro">Oruro</option>
-                      <option value="Potosí">Potosí</option>
-                      <option value="Chuquisaca">Chuquisaca</option>
-                      <option value="Tarija">Tarija</option>
-                      <option value="Beni">Beni</option>
-                      <option value="Pando">Pando</option>
-                    </select>
+                      placeholder="Ej. Zona Norte, Parque Industrial, etc."
+                      className="w-full px-3.5 py-2.5 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-orange-500 bg-white"
+                    />
                   </div>
                 </div>
               </div>

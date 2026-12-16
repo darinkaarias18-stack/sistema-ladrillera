@@ -235,7 +235,7 @@ class SupabaseSyncEngine {
     data?: unknown,
     recordId?: string,
     match?: Record<string, unknown>
-  ): Promise<{ success: boolean; error?: string; code?: string }> {
+  ): Promise<{ success: boolean; error?: string; code?: string; record?: unknown }> {
     try {
       const res = await fetch("/api/sync", {
         method: "POST",
@@ -268,7 +268,7 @@ class SupabaseSyncEngine {
         this.status = "synced";
         this.lastError = null;
         this.notify();
-        return { success: true };
+        return { success: true, record: json?.results?.[0]?.record };
       }
 
       const errMsg =
