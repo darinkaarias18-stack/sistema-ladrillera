@@ -627,14 +627,6 @@ export default function InventarioPage() {
                       Stock Inicial <br />
                       <span className="text-[10px] font-normal text-slate-500">(Bodega)</span>
                     </th>
-                    <th className="px-2.5 py-3 text-right bg-blue-50 text-blue-900 whitespace-nowrap">
-                      En Patio <br />
-                      <span className="text-[10px] font-normal text-blue-700">(Crudo)</span>
-                    </th>
-                    <th className="px-2.5 py-3 text-right bg-amber-50 text-amber-900 whitespace-nowrap">
-                      En Horno <br />
-                      <span className="text-[10px] font-normal text-amber-700">(Cocción)</span>
-                    </th>
                     <th className="px-2.5 py-3 text-right bg-emerald-50 text-emerald-900 whitespace-nowrap">
                       Ingresos (+) <br />
                       <span className="text-[10px] font-normal text-emerald-700">(Bodega)</span>
@@ -653,7 +645,7 @@ export default function InventarioPage() {
                 <tbody className="divide-y divide-slate-100">
                   {dailyReportForSelectedDate.length === 0 ? (
                     <tr>
-                      <td colSpan={9} className="p-8 text-center text-slate-400">
+                      <td colSpan={7} className="p-8 text-center text-slate-400">
                         No hay registros de producciones o movimientos para la fecha seleccionada.
                       </td>
                     </tr>
@@ -673,26 +665,6 @@ export default function InventarioPage() {
 
                         <td className="px-2.5 py-2.5 text-right font-mono font-medium text-slate-700 bg-slate-50/50 whitespace-nowrap">
                           {item.stockInicial.toLocaleString("es-BO")} <span className="text-[10px] text-slate-400">u</span>
-                        </td>
-
-                        <td className="px-2.5 py-2.5 text-right font-mono font-semibold bg-blue-50/30 text-blue-800 whitespace-nowrap">
-                          {item.enPatio > 0 ? (
-                            <span className="inline-flex items-center text-blue-700 font-medium bg-blue-100 px-2 py-0.5 rounded-md">
-                              {item.enPatio.toLocaleString("es-BO")}
-                            </span>
-                          ) : (
-                            <span className="text-slate-400">0</span>
-                          )}
-                        </td>
-
-                        <td className="px-2.5 py-2.5 text-right font-mono font-semibold bg-amber-50/30 text-amber-800 whitespace-nowrap">
-                          {item.enHorno > 0 ? (
-                            <span className="inline-flex items-center text-amber-800 font-medium bg-amber-100 px-2 py-0.5 rounded-md">
-                              {item.enHorno.toLocaleString("es-BO")}
-                            </span>
-                          ) : (
-                            <span className="text-slate-400">0</span>
-                          )}
                         </td>
 
                         <td className="px-2.5 py-2.5 text-right font-mono font-semibold bg-emerald-50/30 text-emerald-800 whitespace-nowrap">
@@ -750,12 +722,6 @@ export default function InventarioPage() {
                     </td>
                     <td className="px-2.5 py-3 text-right whitespace-nowrap">
                       {totalsSelectedDate.totalStockInicial.toLocaleString("es-BO")}
-                    </td>
-                    <td className="px-2.5 py-3 text-right text-blue-800 whitespace-nowrap">
-                      {totalsSelectedDate.totalEnPatio.toLocaleString("es-BO")}
-                    </td>
-                    <td className="px-2.5 py-3 text-right text-amber-800 whitespace-nowrap">
-                      {totalsSelectedDate.totalEnHorno.toLocaleString("es-BO")}
                     </td>
                     <td className="px-2.5 py-3 text-right text-emerald-700 whitespace-nowrap">
                       +{totalsSelectedDate.totalIngresosBodega.toLocaleString("es-BO")}
