@@ -3,6 +3,7 @@
 import { Header } from "@/components/layout/header";
 import { PageHeroBanner } from "@/components/layout/PageHeroBanner";
 import { store } from "@/lib/store";
+import { supabaseSync } from "@/lib/supabase-sync";
 import {
   Order,
   Customer,
@@ -34,6 +35,7 @@ import {
   Globe2,
   FileText,
   Navigation,
+  Trash2,
 } from "lucide-react";
 
 type EntregasTab = "listos" | "comprometidos" | "entregados";
@@ -118,7 +120,26 @@ export default function EntregasPage() {
     queueMicrotask(loadData);
     const events = ["erp_orders_updated", "erp_inventory_updated", "erp_sync_completed"];
     events.forEach((ev) => window.addEventListener(ev, loadData));
-    return () => {
+    const handleDeleteOrder = async (order: Order) => {
+    const shortId = order.id.slice(-6).toUpperCase();
+    const clientName = order.customer?.name || "Cliente";
+    if (
+      !window.confirm(
+        `¿Estás seguro de eliminar definitivamente el pedido #${shortId} de "${clientName}"?\n\nEsta acción no se puede deshacer.`
+      )
+    ) {
+      return;
+    }
+    const res = await supabaseSync.pushChangeDetailed("orders", "delete", undefined, order.id);
+    if (!res.success) {
+      window.alert(`No se pudo eliminar el pedido en Supabase:\n\n${res.error || "Error desconocido"}`);
+      return;
+    }
+    store.deleteOrder(order.id, true);
+    loadData();
+  };
+
+  return () => {
       events.forEach((ev) => window.removeEventListener(ev, loadData));
     };
   }, []);
@@ -194,7 +215,26 @@ export default function EntregasPage() {
         const pickup = o.pickup_person?.toLowerCase() || "";
         const doc = o.export_doc_number?.toLowerCase() || "";
         const id = o.id.toLowerCase();
-        return (
+        const handleDeleteOrder = async (order: Order) => {
+    const shortId = order.id.slice(-6).toUpperCase();
+    const clientName = order.customer?.name || "Cliente";
+    if (
+      !window.confirm(
+        `¿Estás seguro de eliminar definitivamente el pedido #${shortId} de "${clientName}"?\n\nEsta acción no se puede deshacer.`
+      )
+    ) {
+      return;
+    }
+    const res = await supabaseSync.pushChangeDetailed("orders", "delete", undefined, order.id);
+    if (!res.success) {
+      window.alert(`No se pudo eliminar el pedido en Supabase:\n\n${res.error || "Error desconocido"}`);
+      return;
+    }
+    store.deleteOrder(order.id, true);
+    loadData();
+  };
+
+  return (
           custName.includes(q) ||
           driverName.includes(q) ||
           address.includes(q) ||
@@ -344,11 +384,30 @@ export default function EntregasPage() {
     window.open(waUrl, "_blank");
   };
 
+  const handleDeleteOrder = async (order: Order) => {
+    const shortId = order.id.slice(-6).toUpperCase();
+    const clientName = order.customer?.name || "Cliente";
+    if (
+      !window.confirm(
+        `¿Estás seguro de eliminar definitivamente el pedido #${shortId} de "${clientName}"?\n\nEsta acción no se puede deshacer.`
+      )
+    ) {
+      return;
+    }
+    const res = await supabaseSync.pushChangeDetailed("orders", "delete", undefined, order.id);
+    if (!res.success) {
+      window.alert(`No se pudo eliminar el pedido en Supabase:\n\n${res.error || "Error desconocido"}`);
+      return;
+    }
+    store.deleteOrder(order.id, true);
+    loadData();
+  };
+
   return (
     <>
       <Header title="Control de Patio, Despachos & Entregas" />
 
-      <div className="p-6 space-y-6">
+      <div className={obraOrder ? "hidden" : "p-6 space-y-6"}>
         <PageHeroBanner
           badge="Logística & Despachos"
           badgeIcon={<Truck className="w-3.5 h-3.5" />}
@@ -465,52 +524,12 @@ export default function EntregasPage() {
         {/* Pestañas Inteligentes + Filtros */}
         <div className="bg-white rounded-xl border border-slate-200 shadow-xs p-4 space-y-4">
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-            {/* 3 Pestañas principales */}
+            {/* Pestaña Historial Entregados */}
             <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
-                onClick={() => setActiveTab("listos")}
-                className={`px-3.5 py-2 rounded-lg text-xs font-bold transition flex items-center gap-2 ${
-                  activeTab === "listos"
-                    ? "bg-emerald-600 text-white shadow-xs"
-                    : "bg-emerald-50 text-emerald-800 hover:bg-emerald-100"
-                }`}
-              >
-                <span className="w-2 h-2 rounded-full bg-emerald-300"></span>
-                <span>Listas en Patio (Disponibles hoy)</span>
-                <span
-                  className={`px-1.5 py-0.5 rounded-full text-[10px] font-black ${
-                    activeTab === "listos" ? "bg-emerald-700 text-white" : "bg-emerald-200 text-emerald-900"
-                  }`}
-                >
-                  {stats.listosCount}
-                </span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setActiveTab("comprometidos")}
-                className={`px-3.5 py-2 rounded-lg text-xs font-bold transition flex items-center gap-2 ${
-                  activeTab === "comprometidos"
-                    ? "bg-amber-600 text-white shadow-xs"
-                    : "bg-amber-50 text-amber-800 hover:bg-amber-100"
-                }`}
-              >
-                <span className="w-2 h-2 rounded-full bg-amber-300"></span>
-                <span>Entregas Comprometidas (Por Producir)</span>
-                <span
-                  className={`px-1.5 py-0.5 rounded-full text-[10px] font-black ${
-                    activeTab === "comprometidos" ? "bg-amber-700 text-white" : "bg-amber-200 text-amber-900"
-                  }`}
-                >
-                  {stats.comprometidosCount}
-                </span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setActiveTab("entregados")}
-                className={`px-3.5 py-2 rounded-lg text-xs font-bold transition flex items-center gap-2 ${
+                onClick={() => setActiveTab(activeTab === "entregados" ? "listos" : "entregados")}
+                className={`px-3.5 py-2 rounded-lg text-xs font-bold transition flex items-center gap-2 cursor-pointer ${
                   activeTab === "entregados"
                     ? "bg-slate-800 text-white shadow-xs"
                     : "bg-slate-100 text-slate-700 hover:bg-slate-200"
@@ -560,15 +579,15 @@ export default function EntregasPage() {
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead>
-                <tr className="bg-slate-50 border-b border-slate-200 text-slate-500 font-semibold uppercase tracking-wider text-[11px]">
-                  <th className="p-3.5">Folio & Fabricación</th>
-                  <th className="p-3.5">Cliente & Contacto</th>
-                  <th className="p-3.5">Carga de Ladrillos</th>
-                  <th className="p-3.5">Modalidad & Logística</th>
-                  {activeTab === "listos" && <th className="p-3.5">Control de Patio / Ruta</th>}
-                  {activeTab === "comprometidos" && <th className="p-3.5">Fecha Est. / Planificación</th>}
-                  {activeTab === "entregados" && <th className="p-3.5">Fecha & Retiro Confirmado</th>}
-                  <th className="p-3.5 text-right">Salida / Acciones</th>
+                <tr className="bg-slate-50 border-b border-slate-200 text-slate-500 font-semibold uppercase tracking-wider text-[11px] whitespace-nowrap">
+                  <th className="py-3 px-4">Folio & Fabricación</th>
+                  <th className="py-3 px-4">Cliente & Contacto</th>
+                  <th className="py-3 px-4">Carga de Ladrillos</th>
+                  <th className="py-3 px-4">Modalidad & Logística</th>
+                  {activeTab === "listos" && <th className="py-3 px-4">Control de Patio / Ruta</th>}
+                  {activeTab === "comprometidos" && <th className="py-3 px-4">Fecha Est. / Planificación</th>}
+                  {activeTab === "entregados" && <th className="py-3 px-4">Fecha & Retiro Confirmado</th>}
+                  <th className="py-3 px-4 text-right">Salida / Acciones</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -599,7 +618,26 @@ export default function EntregasPage() {
                     const assignedDriver = order.driver?.full_name || order.driver_name;
                     const isEnRuta = order.delivery_status === "en_ruta";
 
-                    return (
+                    const handleDeleteOrder = async (order: Order) => {
+    const shortId = order.id.slice(-6).toUpperCase();
+    const clientName = order.customer?.name || "Cliente";
+    if (
+      !window.confirm(
+        `¿Estás seguro de eliminar definitivamente el pedido #${shortId} de "${clientName}"?\n\nEsta acción no se puede deshacer.`
+      )
+    ) {
+      return;
+    }
+    const res = await supabaseSync.pushChangeDetailed("orders", "delete", undefined, order.id);
+    if (!res.success) {
+      window.alert(`No se pudo eliminar el pedido en Supabase:\n\n${res.error || "Error desconocido"}`);
+      return;
+    }
+    store.deleteOrder(order.id, true);
+    loadData();
+  };
+
+  return (
                       <tr key={order.id} className="hover:bg-slate-50/80 transition-colors">
                         {/* Folio & Estado de Fabricación */}
                         <td className="p-3.5 align-top">
@@ -875,8 +913,8 @@ export default function EntregasPage() {
                         )}
 
                         {/* Columna 6: Salida / Acciones adaptadas por modalidad */}
-                        <td className="p-3.5 align-top text-right">
-                          <div className="flex items-center justify-end gap-1.5 flex-wrap">
+                        <td className="py-3.5 px-4 align-middle text-right whitespace-nowrap">
+                          <div className="inline-flex items-center justify-end gap-1.5 flex-nowrap">
                             {isReady && modality === "fabrica" && (
                               <button
                                 type="button"
@@ -943,6 +981,14 @@ export default function EntregasPage() {
                               className="bg-emerald-50 hover:bg-emerald-100 text-emerald-700 p-1.5 rounded-lg transition-colors shadow-2xs"
                             >
                               <MessageCircle className="w-4 h-4" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteOrder(order)}
+                              title="Eliminar Pedido"
+                              className="bg-rose-50 hover:bg-rose-100 text-rose-600 p-1.5 rounded-lg transition-colors shadow-2xs cursor-pointer"
+                            >
+                              <Trash2 className="w-4 h-4" />
                             </button>
                           </div>
                         </td>
@@ -1038,82 +1084,97 @@ export default function EntregasPage() {
         </div>
       )}
 
-      {/* Modal 2: Asignar Chofer / Despachar (Puesto en Obra) */}
+      {/* Vista Pantalla Completa: Asignar Chofer / Despachar (Puesto en Obra) respetando menú izquierdo */}
       {obraOrder && (
-        <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-xl shadow-2xl border border-slate-200 w-full max-w-md overflow-hidden animate-in fade-in zoom-in duration-200">
-            <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between bg-indigo-50/70">
+        <div className="p-6">
+          <div className="bg-white rounded-2xl shadow-sm border border-slate-200 w-full overflow-hidden animate-in fade-in duration-150">
+            <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between bg-indigo-50/70">
               <div>
-                <h3 className="font-bold text-slate-900 text-sm">Despacho Puesto en Obra</h3>
-                <p className="text-[11px] text-slate-600">
-                  Pedido #{obraOrder.id.slice(-6).toUpperCase()} · {obraOrder.delivery_address || "Sin dirección"}
+                <h3 className="font-bold text-slate-900 text-base">Despacho Puesto en Obra</h3>
+                <p className="text-xs text-slate-600 mt-0.5">
+                  Pedido #{obraOrder.id.slice(-6).toUpperCase()} · {obraOrder.customer?.name || "Cliente"}
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setObraOrder(null)}
-                className="text-slate-400 hover:text-slate-600"
+                className="text-slate-400 hover:text-slate-700 p-1.5 rounded-lg hover:bg-white transition cursor-pointer"
+                title="Volver a Entregas"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <form onSubmit={handleObraSubmit} className="p-5 space-y-4">
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Chofer de Planta
-                </label>
-                <select
-                  value={obraDriverId}
-                  onChange={(e) => setObraDriverId(e.target.value)}
-                  className="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                >
-                  <option value="">Seleccionar chofer de planta (o escribir externo)...</option>
-                  {employees.map((emp) => (
-                    <option key={emp.id} value={emp.id}>
-                      {emp.full_name}
-                    </option>
-                  ))}
-                </select>
+            <form onSubmit={handleObraSubmit} className="p-6 space-y-5">
+              <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 flex items-start gap-2.5">
+                <MapPin className="w-4 h-4 text-indigo-600 shrink-0 mt-0.5" />
+                <div>
+                  <span className="block text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                    Dirección de Obra / Entrega
+                  </span>
+                  <span className="text-sm font-semibold text-slate-900">
+                    {obraOrder.delivery_address?.trim() ? obraOrder.delivery_address : "Sin dirección registrada"}
+                  </span>
+                </div>
               </div>
 
-              {!obraDriverId && (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Nombre Chofer Externo (Opcional)
+                    Chofer de Planta
+                  </label>
+                  <select
+                    value={obraDriverId}
+                    onChange={(e) => setObraDriverId(e.target.value)}
+                    className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  >
+                    <option value="">Seleccionar chofer de planta (o escribir externo)...</option>
+                    {employees.map((emp) => (
+                      <option key={emp.id} value={emp.id}>
+                        {emp.full_name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                {!obraDriverId && (
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      Nombre Chofer Externo (Opcional)
+                    </label>
+                    <input
+                      type="text"
+                      value={obraDriverName}
+                      onChange={(e) => setObraDriverName(e.target.value)}
+                      placeholder="Ej: Transportista externo"
+                      className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    />
+                  </div>
+                )}
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Placa / Vehículo
                   </label>
                   <input
                     type="text"
-                    value={obraDriverName}
-                    onChange={(e) => setObraDriverName(e.target.value)}
-                    placeholder="Ej: Transportista externo"
-                    className="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    value={obraPlate}
+                    onChange={(e) => setObraPlate(e.target.value.toUpperCase())}
+                    placeholder="Ej: 4582-XYZ"
+                    className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg font-mono uppercase focus:outline-none focus:ring-2 focus:ring-indigo-500"
                   />
                 </div>
-              )}
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Placa / Vehículo
-                </label>
-                <input
-                  type="text"
-                  value={obraPlate}
-                  onChange={(e) => setObraPlate(e.target.value.toUpperCase())}
-                  placeholder="Ej: 4582-XYZ"
-                  className="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg font-mono uppercase focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                />
               </div>
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1.5">
                   Estado del Flujo en Obra
                 </label>
-                <div className="grid grid-cols-3 gap-2">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                   <button
                     type="button"
                     onClick={() => setObraFlowStatus("programado")}
-                    className={`py-2 px-2 rounded-lg text-[11px] font-bold border transition ${
+                    className={`py-2.5 px-3 rounded-lg text-xs font-bold border transition cursor-pointer ${
                       obraFlowStatus === "programado"
                         ? "bg-amber-50 border-amber-500 text-amber-900"
                         : "bg-white border-slate-200 text-slate-600"
@@ -1124,7 +1185,7 @@ export default function EntregasPage() {
                   <button
                     type="button"
                     onClick={() => setObraFlowStatus("en_ruta")}
-                    className={`py-2 px-2 rounded-lg text-[11px] font-bold border transition ${
+                    className={`py-2.5 px-3 rounded-lg text-xs font-bold border transition cursor-pointer ${
                       obraFlowStatus === "en_ruta"
                         ? "bg-blue-50 border-blue-500 text-blue-900"
                         : "bg-white border-slate-200 text-slate-600"
@@ -1135,7 +1196,7 @@ export default function EntregasPage() {
                   <button
                     type="button"
                     onClick={() => setObraFlowStatus("entregado")}
-                    className={`py-2 px-2 rounded-lg text-[11px] font-bold border transition ${
+                    className={`py-2.5 px-3 rounded-lg text-xs font-bold border transition cursor-pointer ${
                       obraFlowStatus === "entregado"
                         ? "bg-emerald-50 border-emerald-500 text-emerald-900"
                         : "bg-white border-slate-200 text-slate-600"
@@ -1155,21 +1216,21 @@ export default function EntregasPage() {
                   value={obraNotes}
                   onChange={(e) => setObraNotes(e.target.value)}
                   placeholder="Ej: Salió camión con guía firmada"
-                  className="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500"
                 />
               </div>
 
-              <div className="pt-2 flex justify-end gap-2 border-t border-slate-100">
+              <div className="pt-4 flex justify-end gap-3 border-t border-slate-100">
                 <button
                   type="button"
                   onClick={() => setObraOrder(null)}
-                  className="px-4 py-2 text-xs font-semibold text-slate-600 hover:text-slate-800"
+                  className="px-5 py-2 text-xs font-semibold text-slate-600 hover:text-slate-800 border border-slate-200 rounded-lg bg-white cursor-pointer"
                 >
                   Cancelar
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 text-xs font-bold bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg shadow-xs"
+                  className="px-5 py-2 text-xs font-bold bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg shadow-xs cursor-pointer"
                 >
                   {obraFlowStatus === "entregado" ? "Confirmar Entregado en Obra" : "Guardar Despacho"}
                 </button>
@@ -1512,7 +1573,26 @@ export default function EntregasPage() {
                 <tbody>
                   {(dispatchOrder.items || []).map((item, idx) => {
                     const brick = brickTypes.find((b) => b.id === item.brick_type_id);
-                    return (
+                    const handleDeleteOrder = async (order: Order) => {
+    const shortId = order.id.slice(-6).toUpperCase();
+    const clientName = order.customer?.name || "Cliente";
+    if (
+      !window.confirm(
+        `¿Estás seguro de eliminar definitivamente el pedido #${shortId} de "${clientName}"?\n\nEsta acción no se puede deshacer.`
+      )
+    ) {
+      return;
+    }
+    const res = await supabaseSync.pushChangeDetailed("orders", "delete", undefined, order.id);
+    if (!res.success) {
+      window.alert(`No se pudo eliminar el pedido en Supabase:\n\n${res.error || "Error desconocido"}`);
+      return;
+    }
+    store.deleteOrder(order.id, true);
+    loadData();
+  };
+
+  return (
                       <tr key={idx} className="border-b border-slate-100">
                         <td className="py-2 print:py-1 font-medium">{brick?.name}</td>
                         <td className="py-2 print:py-1 text-right font-bold">{item.quantity.toLocaleString()} un.</td>

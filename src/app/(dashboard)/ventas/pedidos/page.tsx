@@ -35,6 +35,9 @@ interface CartItem {
   name: string;
   quantity: number;
   unitPrice: number;
+  isContraProduccion?: boolean;
+  hornoDate?: string;
+  hornoQty?: number;
 }
 
 export default function PedidosPage() {
@@ -45,10 +48,28 @@ export default function PedidosPage() {
   const [inventory, setInventory] = useState<InventoryStock[]>([]);
   const [employees, setEmployees] = useState<Employee[]>([]);
   const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState<"todos" | "por_producir" | "listo_en_bodega" | "entregado" | "cancelado">("todos");
+  const [statusFilter, setStatusFilter] = useState<"todos" | "por_producir" | "con_stock" | "listo_para_entregar" | "cancelado">("todos");
+  const [readyForDeliveryIds, setReadyForDeliveryIds] = useState<string[]>(() => {
+    if (typeof window === "undefined") return [];
+    try {
+      const saved = localStorage.getItem("erp_orders_ready_for_delivery");
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
+  });
+  const [sentToDeliveriesIds, setSentToDeliveriesIds] = useState<string[]>(() => {
+    if (typeof window === "undefined") return [];
+    try {
+      const saved = localStorage.getItem("erp_orders_sent_to_deliveries");
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
+  });
   const [paymentFilter, setPaymentFilter] = useState<"todos" | OrderPaymentStatus>("todos");
   const [currentUserRole, setCurrentUserRole] = useState(store.getCurrentRole());
-  const [viewMode, setViewMode] = useState<"lista" | "tablero">("lista");
+  const [viewMode, setViewMode] = useState<"lista" | "tablero">("tablero");
   const [draggedOrderId, setDraggedOrderId] = useState<string | null>(null);
   const [dragOverColumn, setDragOverColumn] = useState<string | null>(null);
   const [page, setPage] = useState(1);
@@ -56,6 +77,9 @@ export default function PedidosPage() {
   const [receiptOrder, setReceiptOrder] = useState<Order | null>(null);
   const [cartItems, setCartItems] = useState<CartItem[]>([]);
   const [formError, setFormError] = useState<string | null>(null);
+  const [programarHorneado, setProgramarHorneado] = useState(true);
+  const [hornoDate, setHornoDate] = useState(() => new Date().toISOString().split("T")[0]);
+  const [hornoQty, setHornoQty] = useState<number>(0);
 
   const {
     register,
@@ -82,7 +106,6 @@ export default function PedidosPage() {
     },
   });
 
-  const selectedOrderType = useWatch({ control, name: "orderType" }) || "stock";
   const selectedCustomerId = useWatch({ control, name: "customerId" });
   const selectedBrickTypeId = useWatch({ control, name: "brickTypeId" });
   const requestedQuantity = useWatch({ control, name: "quantity" });
@@ -90,6 +113,10 @@ export default function PedidosPage() {
   const selectedDeliveryType = useWatch({ control, name: "deliveryType" });
   const selectedPaymentStatus = useWatch({ control, name: "paymentStatus" });
   const currentAmountPaid = useWatch({ control, name: "amountPaid" });
+  const hasContraProduccionInCart = useMemo(
+    () => cartItems.some((item) => item.isContraProduccion),
+    [cartItems]
+  );
 
   const selectedCustomer = useMemo(() => {
     return customers.find(c => c.id === selectedCustomerId);
@@ -115,7 +142,11 @@ export default function PedidosPage() {
   const loadData = () => {
     const rawOrders = store.getOrders();
     setAllOrders(rawOrders);
-    let list = rawOrders;
+    let list = rawOrders.filter((o) => {
+      const isDelivered = o.status === "vendido" || o.delivery_status === "entregado" || o.operational_status === "entregado";
+      if (!isDelivered && sentToDeliveriesIds.includes(o.id)) return false;
+      return true;
+    });
 
     if (statusFilter !== "todos") {
       list = list.filter((o) => {
@@ -128,6 +159,19 @@ export default function PedidosPage() {
             : o.order_type === "contra_produccion"
             ? "por_producir"
             : "listo_en_bodega");
+        if (statusFilter === "con_stock") {
+          return (
+            opStatus === "listo_en_bodega" &&
+            o.order_type !== "contra_produccion" &&
+            !readyForDeliveryIds.includes(o.id)
+          );
+        }
+        if (statusFilter === "listo_para_entregar") {
+          return (
+            opStatus === "listo_en_bodega" &&
+            (o.order_type === "contra_produccion" || readyForDeliveryIds.includes(o.id))
+          );
+        }
         return opStatus === statusFilter;
       });
     }
@@ -170,6 +214,10 @@ export default function PedidosPage() {
       events.forEach((ev) => window.removeEventListener(ev, loadData));
     };
   }, [search, statusFilter, paymentFilter]);
+
+  useEffect(() => {
+    loadData();
+  }, [sentToDeliveriesIds]);
 
   useEffect(() => {
     const syncRole = async () => {
@@ -252,12 +300,11 @@ export default function PedidosPage() {
         0
       );
 
-    const inCart =
-      includeCart && selectedOrderType === "stock"
-        ? cartItems
-            .filter((c) => c.brickTypeId === brickTypeId)
-            .reduce((sum, c) => sum + (c.quantity || 0), 0)
-        : 0;
+    const inCart = includeCart
+      ? cartItems
+          .filter((c) => c.brickTypeId === brickTypeId && !c.isContraProduccion)
+          .reduce((sum, c) => sum + (c.quantity || 0), 0)
+      : 0;
 
     return inPendingOrders + inCart;
   };
@@ -276,28 +323,30 @@ export default function PedidosPage() {
       return;
     }
 
-    const orderType: OrderFulfillmentType = data.orderType || "stock";
+    const orderType: OrderFulfillmentType = cartItems.some((it) => it.isContraProduccion)
+      ? "contra_produccion"
+      : "stock";
 
     if (orderType === "contra_produccion" && !data.deliveryDate) {
       setFormError("Los pedidos Contra Producción exigen una Fecha Comprometida de Entrega.");
       return;
     }
 
-    // Validación estricta final contra Stock Libre en Bodega solo para pedidos inmediatos con stock
-    if (orderType === "stock") {
-      const qtyByBrick = new Map<string, number>();
-      cartItems.forEach((it) => {
+    // Validación contra Stock Libre en Bodega para los ítems con stock inmediato
+    const qtyByBrick = new Map<string, number>();
+    cartItems
+      .filter((it) => !it.isContraProduccion)
+      .forEach((it) => {
         qtyByBrick.set(it.brickTypeId, (qtyByBrick.get(it.brickTypeId) || 0) + it.quantity);
       });
-      for (const [bId, reqQty] of qtyByBrick.entries()) {
-        const freeWithoutCart = getFreeStockForBrick(bId, false);
-        if (reqQty > freeWithoutCart) {
-          const bName = brickTypes.find((b) => b.id === bId)?.name || "Producto";
-          setFormError(
-            `Stock insuficiente en bodega para ${bName} (Disponible libre: ${freeWithoutCart.toLocaleString("es-BO")} unid.) — cambia a "Contra Producción (Preventa)" o programa horneada.`
-          );
-          return;
-        }
+    for (const [bId, reqQty] of qtyByBrick.entries()) {
+      const freeWithoutCart = getFreeStockForBrick(bId, false);
+      if (reqQty > freeWithoutCart) {
+        const bName = brickTypes.find((b) => b.id === bId)?.name || "Producto";
+        setFormError(
+          `Stock insuficiente en bodega para ${bName} (Disponible libre: ${freeWithoutCart.toLocaleString("es-BO")} unid.).`
+        );
+        return;
       }
     }
 
@@ -313,8 +362,33 @@ export default function PedidosPage() {
       payStatus === "pagado"
         ? totalAmount
         : payStatus === "anticipo"
-        ? Math.min(totalAmount, Math.max(0, Number(data.amountPaid || 0)))
+        ? Math.max(0, Number(data.amountPaid || 0))
         : 0;
+
+    // Persistir programación de horneado para los ítems sin stock
+    const hornoNotes: string[] = [];
+    cartItems.forEach((item) => {
+      if (item.isContraProduccion && item.hornoDate && item.hornoQty && item.hornoQty > 0) {
+        const cycle = store.scheduleHornoForOrder({
+          horno_number: "Horno 1",
+          fecha_ingreso: item.hornoDate,
+          brick_type_id: item.brickTypeId,
+          cantidad_ingreso: item.hornoQty,
+          customer_name: customer?.name,
+          delivery_date: data.deliveryDate,
+        });
+        const [y, m, d] = item.hornoDate.split("-");
+        const fmtDate = y && m && d ? `${d}/${m}/${y}` : item.hornoDate;
+        hornoNotes.push(`${item.name}: ${item.hornoQty.toLocaleString("es-BO")} un. (${cycle.folio} • ${fmtDate})`);
+      }
+    });
+
+    const combinedNotes = [
+      data.notes?.trim() || "",
+      hornoNotes.length > 0 ? `Horneado programado: ${hornoNotes.join("; ")}` : "",
+    ]
+      .filter(Boolean)
+      .join(" | ");
 
     const newOrder = store.createOrder({
       order_type: orderType,
@@ -339,7 +413,7 @@ export default function PedidosPage() {
         data.deliveryType === "obra" || data.deliveryType === "envio" || data.deliveryType === "exportacion"
           ? data.driverId || undefined
           : undefined,
-      notes: data.notes,
+      notes: combinedNotes || undefined,
       items: cartItems.map(item => ({
         id: `item-${Date.now()}-${Math.random()}`,
         order_id: "", // Assigned by store
@@ -365,36 +439,52 @@ export default function PedidosPage() {
   const handleAddItem = () => {
     setFormError(null);
     const bId = control._formValues.brickTypeId;
-    const qty = Number(control._formValues.quantity);
-    const price = Number(control._formValues.unitPrice);
-    
+    const rawQty = Number(control._formValues.quantity) || 0;
+    const price = Number(control._formValues.unitPrice) || 0;
+    const freeStock = bId ? getFreeStockForBrick(bId, true) : 0;
+    const isItemOutOfStock = Boolean(bId) && (freeStock <= 0 || rawQty > freeStock);
+    const qty = isItemOutOfStock && rawQty <= 0 ? Number(hornoQty || 0) : rawQty;
+
     if (!bId || !qty || !price || qty <= 0 || price <= 0) {
       setFormError("Completa todos los campos del producto con valores válidos mayores a 0.");
       return;
     }
 
-    if (selectedOrderType === "stock") {
-      const freeStock = getFreeStockForBrick(bId, true);
-      if (freeStock <= 0 || qty > freeStock) {
-        setFormError("Stock insuficiente en bodega — requiere programación de horneada o cambiar a Contra Producción.");
+    const needsProduction = freeStock <= 0 || qty > freeStock;
+
+    if (needsProduction && programarHorneado) {
+      if (!hornoDate) {
+        setFormError("Selecciona una Fecha de Horneado válida para el producto sin stock.");
+        return;
+      }
+      if (!hornoQty || hornoQty <= 0) {
+        setFormError("Ingresa una Cantidad a Hornear válida mayor a 0.");
         return;
       }
     }
-    
-    const brick = brickTypes.find(b => b.id === bId);
+
+    const brick = brickTypes.find((b) => b.id === bId);
     if (!brick) return;
 
-    setCartItems([...cartItems, {
-      id: Date.now().toString(),
-      brickTypeId: bId,
-      name: brick.name,
-      quantity: qty,
-      unitPrice: price
-    }]);
-    
+    setCartItems([
+      ...cartItems,
+      {
+        id: Date.now().toString(),
+        brickTypeId: bId,
+        name: brick.name,
+        quantity: qty,
+        unitPrice: price,
+        isContraProduccion: needsProduction,
+        hornoDate: needsProduction && programarHorneado ? hornoDate : undefined,
+        hornoQty: needsProduction && programarHorneado ? Number(hornoQty) : undefined,
+      },
+    ]);
+
     setValue("brickTypeId", "");
     setValue("quantity", 0);
     setValue("unitPrice", 0);
+    setProgramarHorneado(true);
+    setHornoQty(0);
   };
 
   const sendOrderWhatsApp = (order: Order, customerName?: string, customerCity?: string) => {
@@ -504,7 +594,7 @@ export default function PedidosPage() {
     return { ok: true, actual: minActualWhenOk === Infinity ? 0 : minActualWhenOk, missing: 0 };
   };
 
-  const handleAdvanceOrderStatus = (order: Order, target: "listo_en_bodega" | "entregado") => {
+  const handleAdvanceOrderStatus = (order: Order, target: "listo_en_bodega" | "por_entregar") => {
     const current = getOrderOpStatus(order);
     if (target === current) return;
 
@@ -518,13 +608,27 @@ export default function PedidosPage() {
       return;
     }
 
-    if (target === "entregado") {
+    if (target === "por_entregar") {
       if (current === "por_producir") {
         window.alert("Este pedido aún está POR PRODUCIR. Primero debe pasar a Listo en Bodega (requiere stock en bodega / Deshorne).");
         return;
       }
-      if (window.confirm("¿Confirmas marcar este pedido como ENTREGADO? Se registrará la salida definitiva en Inventario y se liberará la reserva.")) {
-        store.updateOrderDeliveryStatus(order.id, "entregado");
+      if (window.confirm("¿Enviar este pedido al módulo de Entregas (/entregas)? Desaparecerá de Pedidos y quedará listo para entrega física.")) {
+        store.updateOrderDeliveryStatus(order.id, "programado");
+        setReadyForDeliveryIds((prev) => {
+          const next = prev.includes(order.id) ? prev : [...prev, order.id];
+          try {
+            localStorage.setItem("erp_orders_ready_for_delivery", JSON.stringify(next));
+          } catch {}
+          return next;
+        });
+        setSentToDeliveriesIds((prev) => {
+          const next = prev.includes(order.id) ? prev : [...prev, order.id];
+          try {
+            localStorage.setItem("erp_orders_sent_to_deliveries", JSON.stringify(next));
+          } catch {}
+          return next;
+        });
         loadData();
       }
     }
@@ -533,6 +637,16 @@ export default function PedidosPage() {
   const pageSize = 10;
   const paginated = orders.slice((page - 1) * pageSize, page * pageSize);
   const totalPages = Math.ceil(orders.length / pageSize) || 1;
+
+  const visibleOrdersForKpi = useMemo(
+    () =>
+      allOrders.filter((o) => {
+        const isDelivered =
+          o.status === "vendido" || o.delivery_status === "entregado" || o.operational_status === "entregado";
+        return isDelivered || !sentToDeliveriesIds.includes(o.id);
+      }),
+    [allOrders, sentToDeliveriesIds]
+  );
 
   const kpiMetrics = useMemo(() => {
     const getOp = (o: Order): OrderOperationalStatus =>
@@ -545,12 +659,18 @@ export default function PedidosPage() {
         ? "por_producir"
         : "listo_en_bodega");
 
-    const activePending = allOrders.filter((o) => {
+    const activePending = visibleOrdersForKpi.filter((o) => {
       const op = getOp(o);
       return op === "listo_en_bodega" || op === "por_producir";
     });
-    const porProducirOrders = allOrders.filter((o) => getOp(o) === "por_producir");
-    const listoOrders = allOrders.filter((o) => getOp(o) === "listo_en_bodega");
+    const porProducirOrders = visibleOrdersForKpi.filter((o) => getOp(o) === "por_producir");
+    const listoOrders = visibleOrdersForKpi.filter((o) => getOp(o) === "listo_en_bodega");
+    const conStockOrders = listoOrders.filter(
+      (o) => o.order_type !== "contra_produccion" && !readyForDeliveryIds.includes(o.id)
+    );
+    const listoParaEntregarOrders = listoOrders.filter(
+      (o) => o.order_type === "contra_produccion" || readyForDeliveryIds.includes(o.id)
+    );
 
     const porProducirUnits = porProducirOrders.reduce(
       (sum, o) => sum + (o.items || []).reduce((iSum, it) => iSum + (it.quantity || 0), 0),
@@ -560,20 +680,22 @@ export default function PedidosPage() {
       (sum, o) => sum + (o.items || []).reduce((iSum, it) => iSum + (it.quantity || 0), 0),
       0
     );
-    const deliveredCount = allOrders.filter((o) => getOp(o) === "entregado").length;
-    const canceledCount = allOrders.filter((o) => getOp(o) === "cancelado").length;
+    const deliveredCount = visibleOrdersForKpi.filter((o) => getOp(o) === "entregado").length;
+    const canceledCount = visibleOrdersForKpi.filter((o) => getOp(o) === "cancelado").length;
 
     return {
       activeCount: activePending.length,
       porProducirCount: porProducirOrders.length,
       porProducirUnits,
       listoCount: listoOrders.length,
+      conStockCount: conStockOrders.length,
+      listoParaEntregarCount: listoParaEntregarOrders.length,
       reservedUnits,
       deliveredCount,
       canceledCount,
-      totalCount: allOrders.length,
+      totalCount: visibleOrdersForKpi.length,
     };
-  }, [allOrders]);
+  }, [visibleOrdersForKpi, readyForDeliveryIds]);
 
   // Inventory logic for the selected brick type (Disponible Libre en Bodega)
   const reservedSelectedBrick = useMemo(() => {
@@ -587,7 +709,21 @@ export default function PedidosPage() {
   }, [selectedBrickTypeId, inventory, allOrders, cartItems]);
 
   const stockAfterOrder = availableStock - (requestedQuantity || 0);
-  const isOutOfStock = selectedOrderType === "stock" && (stockAfterOrder < 0 || availableStock <= 0);
+  const isOutOfStock = Boolean(selectedBrickTypeId) && (stockAfterOrder < 0 || availableStock <= 0);
+  const canAddItem =
+    Boolean(selectedBrickTypeId) &&
+    Number(currentUnitPrice) > 0 &&
+    (isOutOfStock
+      ? programarHorneado && Boolean(hornoDate) && Number(hornoQty) > 0
+      : Number(requestedQuantity) > 0);
+
+  useEffect(() => {
+    if (!selectedBrickTypeId || !isOutOfStock) return;
+    const req = Number(requestedQuantity || 0);
+    if (req <= 0) return;
+    const missing = availableStock <= 0 ? req : Math.max(0, req - availableStock);
+    if (missing > 0) setHornoQty(missing);
+  }, [selectedBrickTypeId, requestedQuantity, availableStock, isOutOfStock]);
 
   return (
     <>
@@ -679,9 +815,9 @@ export default function PedidosPage() {
                 {[
                   { key: "todos", label: `Todos (${kpiMetrics.totalCount})` },
                   { key: "por_producir", label: `Por Producir (${kpiMetrics.porProducirCount})` },
-                  { key: "listo_en_bodega", label: `Listo en Bodega (${kpiMetrics.listoCount})` },
-                  { key: "entregado", label: `Entregado (${kpiMetrics.deliveredCount})` },
-                  { key: "cancelado", label: `Cancelado (${kpiMetrics.canceledCount})` },
+                  { key: "con_stock", label: `Con Stock (${kpiMetrics.conStockCount})` },
+                  { key: "listo_para_entregar", label: `Listos para Entregar (${kpiMetrics.listoParaEntregarCount})` },
+                  { key: "cancelado", label: `Cancelados (${kpiMetrics.canceledCount})` },
                 ].map((tab) => (
                   <button
                     key={tab.key}
@@ -806,6 +942,13 @@ export default function PedidosPage() {
                                 </div>
                               );
                             }
+                            if (op === "listo_en_bodega" && order.delivery_status === "programado") {
+                              return (
+                                <div className="mt-1 inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">
+                                  <span>En entregas / Por entregar</span>
+                                </div>
+                              );
+                            }
                             if (op !== "por_producir" && op !== "listo_en_bodega") return null;
                             const traffic = getPhysicalStockTrafficLight(order);
                             return traffic.ok ? (
@@ -919,9 +1062,14 @@ export default function PedidosPage() {
                                 ? "por_producir"
                                 : "listo_en_bodega");
 
+                            const selectValue =
+                              opStatus === "listo_en_bodega" && order.delivery_status === "programado"
+                                ? "por_entregar"
+                                : opStatus;
+
                             return (
                               <select
-                                value={opStatus}
+                                value={selectValue}
                                 disabled={opStatus === "entregado" || opStatus === "cancelado"}
                                 onChange={(e) => {
                                   const newStatus = e.target.value;
@@ -929,33 +1077,48 @@ export default function PedidosPage() {
                                     const res = store.promoteOrderToReady(order.id);
                                     if (!res.ok) {
                                       window.alert(res.message || "Stock insuficiente en Bodega para habilitar este pedido.");
-                                      e.target.value = opStatus;
+                                      e.target.value = selectValue;
                                     } else {
                                       loadData();
                                     }
-                                  } else if (newStatus === "entregado") {
-                                    if (window.confirm("¿Confirmas marcar este pedido como ENTREGADO? Se registrará la salida definitiva en Inventario y se liberará la reserva.")) {
-                                      store.updateOrderDeliveryStatus(order.id, "entregado");
+                                  } else if (newStatus === "por_entregar") {
+                                    if (window.confirm("¿Enviar este pedido al módulo de Entregas (/entregas)? Desaparecerá de Pedidos y quedará listo para entrega física.")) {
+                                      store.updateOrderDeliveryStatus(order.id, "programado");
+                                      setReadyForDeliveryIds((prev) => {
+                                        const next = prev.includes(order.id) ? prev : [...prev, order.id];
+                                        try {
+                                          localStorage.setItem("erp_orders_ready_for_delivery", JSON.stringify(next));
+                                        } catch {}
+                                        return next;
+                                      });
+                                      setSentToDeliveriesIds((prev) => {
+                                        const next = prev.includes(order.id) ? prev : [...prev, order.id];
+                                        try {
+                                          localStorage.setItem("erp_orders_sent_to_deliveries", JSON.stringify(next));
+                                        } catch {}
+                                        return next;
+                                      });
                                       loadData();
                                     } else {
-                                      e.target.value = opStatus;
+                                      e.target.value = selectValue;
                                     }
                                   } else if (newStatus === "cancelado") {
                                     if (window.confirm("¿Estás seguro de cancelar este pedido? El stock reservado volverá a estar disponible.")) {
                                       store.cancelOrder(order.id);
                                       loadData();
                                     } else {
-                                      e.target.value = opStatus;
+                                      e.target.value = selectValue;
                                     }
                                   } else {
-                                    e.target.value = opStatus;
+                                    e.target.value = selectValue;
                                   }
                                 }}
                                 className={`px-2.5 py-1 rounded-md text-[11px] font-bold uppercase outline-none border transition-colors ${
-                                  opStatus === "por_producir" ? "bg-amber-100 text-amber-900 border-amber-300 hover:bg-amber-200 cursor-pointer" :
-                                  opStatus === "listo_en_bodega" ? "bg-blue-100 text-blue-800 border-blue-300 hover:bg-blue-200 cursor-pointer" :
-                                  opStatus === "entregado" ? "bg-emerald-100 text-emerald-800 border-emerald-300 cursor-default" :
-                                  opStatus === "cancelado" ? "bg-slate-200 text-slate-700 border-slate-300 cursor-default" :
+                                  selectValue === "por_producir" ? "bg-amber-100 text-amber-900 border-amber-300 hover:bg-amber-200 cursor-pointer" :
+                                  selectValue === "por_entregar" ? "bg-indigo-100 text-indigo-800 border-indigo-300 hover:bg-indigo-200 cursor-pointer" :
+                                  selectValue === "listo_en_bodega" ? "bg-blue-100 text-blue-800 border-blue-300 hover:bg-blue-200 cursor-pointer" :
+                                  selectValue === "entregado" ? "bg-emerald-100 text-emerald-800 border-emerald-300 cursor-default" :
+                                  selectValue === "cancelado" ? "bg-slate-200 text-slate-700 border-slate-300 cursor-default" :
                                   "bg-slate-100 text-slate-800 border-slate-200"
                                 }`}
                               >
@@ -963,7 +1126,10 @@ export default function PedidosPage() {
                                   <option value="por_producir">POR PRODUCIR</option>
                                 )}
                                 <option value="listo_en_bodega">LISTO EN BODEGA</option>
-                                {opStatus !== "por_producir" && (
+                                {opStatus !== "por_producir" && opStatus !== "entregado" && (
+                                  <option value="por_entregar">POR ENTREGAR</option>
+                                )}
+                                {opStatus === "entregado" && (
                                   <option value="entregado">ENTREGADO</option>
                                 )}
                                 <option value="cancelado">CANCELADO</option>
@@ -1020,24 +1186,38 @@ export default function PedidosPage() {
                 {[
                   {
                     key: "por_producir" as const,
-                    title: "Por Producir (Comprometidos)",
+                    title: "Por Producir",
                     headerClass: "bg-amber-100/90 text-amber-950 border-amber-300",
                     badgeClass: "bg-amber-200 text-amber-900",
                   },
                   {
-                    key: "listo_en_bodega" as const,
-                    title: "Listos en Bodega (Por Entregar)",
+                    key: "con_stock" as const,
+                    title: "Con Stock",
                     headerClass: "bg-blue-100/90 text-blue-950 border-blue-300",
                     badgeClass: "bg-blue-200 text-blue-900",
                   },
                   {
-                    key: "entregado" as const,
-                    title: "Entregados",
+                    key: "listo_para_entregar" as const,
+                    title: "Listos para Entregar",
                     headerClass: "bg-emerald-100/90 text-emerald-950 border-emerald-300",
                     badgeClass: "bg-emerald-200 text-emerald-900",
                   },
                 ].map((col) => {
-                  const colOrders = orders.filter((o) => getOrderOpStatus(o) === col.key);
+                  const colOrders = orders.filter((o) => {
+                    const op = getOrderOpStatus(o);
+                    if (col.key === "por_producir") return op === "por_producir";
+                    if (col.key === "con_stock") {
+                      return (
+                        op === "listo_en_bodega" &&
+                        o.order_type !== "contra_produccion" &&
+                        !readyForDeliveryIds.includes(o.id)
+                      );
+                    }
+                    return (
+                      op === "listo_en_bodega" &&
+                      (o.order_type === "contra_produccion" || readyForDeliveryIds.includes(o.id))
+                    );
+                  });
                   const isOver = dragOverColumn === col.key;
 
                   return (
@@ -1058,8 +1238,28 @@ export default function PedidosPage() {
                         if (!orderId) return;
                         const droppedOrder = orders.find((o) => o.id === orderId) || allOrders.find((o) => o.id === orderId);
                         if (!droppedOrder) return;
-                        if (col.key === "listo_en_bodega" || col.key === "entregado") {
-                          handleAdvanceOrderStatus(droppedOrder, col.key);
+                        if (col.key === "con_stock") {
+                          setReadyForDeliveryIds((prev) => {
+                            const next = prev.filter((id) => id !== droppedOrder.id);
+                            try {
+                              localStorage.setItem("erp_orders_ready_for_delivery", JSON.stringify(next));
+                            } catch {}
+                            return next;
+                          });
+                          if (getOrderOpStatus(droppedOrder) === "por_producir") {
+                            handleAdvanceOrderStatus(droppedOrder, "listo_en_bodega");
+                          }
+                        } else if (col.key === "listo_para_entregar") {
+                          setReadyForDeliveryIds((prev) => {
+                            const next = prev.includes(droppedOrder.id) ? prev : [...prev, droppedOrder.id];
+                            try {
+                              localStorage.setItem("erp_orders_ready_for_delivery", JSON.stringify(next));
+                            } catch {}
+                            return next;
+                          });
+                          if (getOrderOpStatus(droppedOrder) === "por_producir") {
+                            handleAdvanceOrderStatus(droppedOrder, "listo_en_bodega");
+                          }
                         }
                       }}
                       className={`rounded-xl border bg-slate-100/80 flex flex-col min-h-[380px] transition-colors ${
@@ -1087,7 +1287,7 @@ export default function PedidosPage() {
                             const payStatus = order.payment_status || (order.status === "vendido" ? "pagado" : "por_cobrar");
                             const paid = order.amount_paid ?? (payStatus === "pagado" ? finalAmount : 0);
                             const traffic = getPhysicalStockTrafficLight(order);
-                            const canDrag = col.key !== "entregado";
+                            const canDrag = true;
 
                             return (
                               <div
@@ -1158,7 +1358,11 @@ export default function PedidosPage() {
                                 </div>
 
                                 {/* Semáforo real de stock */}
-                                {col.key !== "entregado" && (
+                                {order.delivery_status === "programado" && getOrderOpStatus(order) === "listo_en_bodega" ? (
+                                  <div className="px-2 py-1 rounded text-[10px] font-bold border bg-indigo-50 text-indigo-700 border-indigo-200">
+                                    En entregas / Por entregar
+                                  </div>
+                                ) : (
                                   <div
                                     className={`px-2 py-1 rounded text-[10px] font-bold border ${
                                       traffic.ok
@@ -1208,13 +1412,17 @@ export default function PedidosPage() {
                                     </button>
                                   )}
 
-                                  {col.key === "listo_en_bodega" && (
+                                  {(col.key === "con_stock" || col.key === "listo_para_entregar") && (
                                     <button
                                       type="button"
-                                      onClick={() => handleAdvanceOrderStatus(order, "entregado")}
-                                      className="px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-emerald-600 hover:bg-emerald-700 text-white flex items-center gap-1 transition cursor-pointer"
+                                      onClick={() => handleAdvanceOrderStatus(order, "por_entregar")}
+                                      className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold flex items-center gap-1 transition cursor-pointer ${
+                                        order.delivery_status === "programado"
+                                          ? "bg-indigo-600 hover:bg-indigo-700 text-white"
+                                          : "bg-emerald-600 hover:bg-emerald-700 text-white"
+                                      }`}
                                     >
-                                      <span>Enviar a Entrega</span>
+                                      <span>{order.delivery_status === "programado" ? "POR ENTREGAR" : "Enviar a Entrega"}</span>
                                       <ArrowRight className="w-3 h-3" />
                                     </button>
                                   )}
@@ -1260,68 +1468,6 @@ export default function PedidosPage() {
           <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col">
             {/* Cuerpo del Formulario en pantalla completa */}
             <div className="p-6 space-y-5">
-                {/* Selector de Tipo de Pedido */}
-                <div className="border border-slate-200 p-3.5 rounded-xl bg-slate-50 space-y-2">
-                  <label className="block text-xs font-bold text-slate-800">Tipo de Pedido *</label>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                    <label
-                      className={`flex items-start gap-2.5 p-3 rounded-lg border cursor-pointer transition ${
-                        selectedOrderType === "stock"
-                          ? "bg-emerald-50 border-emerald-500 text-emerald-950 shadow-2xs"
-                          : "bg-white border-slate-200 text-slate-700 hover:bg-slate-100"
-                      }`}
-                    >
-                      <input
-                        type="radio"
-                        value="stock"
-                        {...register("orderType")}
-                        onChange={() => {
-                          setValue("orderType", "stock");
-                          setFormError(null);
-                        }}
-                        className="accent-emerald-600 w-4 h-4 mt-0.5"
-                      />
-                      <div>
-                        <div className="text-xs font-bold flex items-center gap-1.5">
-                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                          Con Stock en Bodega (Inmediato)
-                        </div>
-                        <p className="text-[11px] opacity-80 mt-0.5">
-                          Valida stock libre en Bodega Terminada y lo reserva de inmediato.
-                        </p>
-                      </div>
-                    </label>
-
-                    <label
-                      className={`flex items-start gap-2.5 p-3 rounded-lg border cursor-pointer transition ${
-                        selectedOrderType === "contra_produccion"
-                          ? "bg-amber-50 border-amber-500 text-amber-950 shadow-2xs"
-                          : "bg-white border-slate-200 text-slate-700 hover:bg-slate-100"
-                      }`}
-                    >
-                      <input
-                        type="radio"
-                        value="contra_produccion"
-                        {...register("orderType")}
-                        onChange={() => {
-                          setValue("orderType", "contra_produccion");
-                          setFormError(null);
-                        }}
-                        className="accent-amber-600 w-4 h-4 mt-0.5"
-                      />
-                      <div>
-                        <div className="text-xs font-bold flex items-center gap-1.5">
-                          <Flame className="w-3.5 h-3.5 text-amber-600" />
-                          Contra Producción (Preventa / Compromiso)
-                        </div>
-                        <p className="text-[11px] opacity-80 mt-0.5">
-                          Permite registrar sin stock en bodega (en patio, horno o por fabricar). Estado: POR PRODUCIR.
-                        </p>
-                      </div>
-                    </label>
-                  </div>
-                </div>
-
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
                     <label className="block text-xs font-semibold text-slate-700 mb-1">Cliente *</label>
@@ -1363,7 +1509,7 @@ export default function PedidosPage() {
                   </div>
                   <div>
                     <label className="block text-xs font-semibold text-slate-700 mb-1">
-                      {selectedOrderType === "contra_produccion"
+                      {hasContraProduccionInCart
                         ? "Fecha Comprometida de Entrega *"
                         : "Fecha de Entrega Estimada *"}
                     </label>
@@ -1423,7 +1569,7 @@ export default function PedidosPage() {
                   )}
 
                   {(selectedDeliveryType === "obra" || selectedDeliveryType === "envio") && (
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-slate-200 animate-in fade-in slide-in-from-top-1 duration-200">
+                    <div className="pt-2 border-t border-slate-200 animate-in fade-in slide-in-from-top-1 duration-200">
                       <div>
                         <label className="block text-xs font-semibold text-slate-700 mb-1">
                           Dirección de Obra / Entrega *
@@ -1442,20 +1588,6 @@ export default function PedidosPage() {
                         {errors.deliveryAddress && (
                           <p className="text-red-500 text-xs mt-1">{errors.deliveryAddress.message}</p>
                         )}
-                      </div>
-                      <div>
-                        <label className="block text-xs font-semibold text-slate-700 mb-1">
-                          Pre-asignar Chofer (Opcional)
-                        </label>
-                        <select
-                          {...register("driverId")}
-                          className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:ring-2 focus:ring-orange-500 bg-white"
-                        >
-                          <option value="">Dejar pendiente para Logística...</option>
-                          {employees.map(emp => (
-                            <option key={emp.id} value={emp.id}>{emp.full_name} ({emp.position})</option>
-                          ))}
-                        </select>
                       </div>
                     </div>
                   )}
@@ -1551,9 +1683,7 @@ export default function PedidosPage() {
                   {selectedBrickTypeId && (
                     <div className={`p-3 rounded-lg border flex flex-col md:flex-row justify-between items-center gap-2 ${
                       isOutOfStock
-                        ? "bg-red-50 border-red-200"
-                        : selectedOrderType === "contra_produccion"
-                        ? "bg-amber-50/60 border-amber-200"
+                        ? "bg-amber-50/70 border-amber-200"
                         : "bg-white border-slate-200"
                     }`}>
                       <div className="text-xs flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -1561,7 +1691,7 @@ export default function PedidosPage() {
                           className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${
                             availableStock > 0
                               ? "bg-emerald-100 text-emerald-800"
-                              : "bg-red-100 text-red-700"
+                              : "bg-amber-100 text-amber-800"
                           }`}
                         >
                           {availableStock > 0 ? "Con stock" : "Sin stock"}
@@ -1569,7 +1699,7 @@ export default function PedidosPage() {
                         <span className="text-slate-300">|</span>
                         <span>
                           <span className="font-semibold text-slate-600">Disponible Libre en Bodega: </span>
-                          <span className={`font-bold ${availableStock <= 0 ? (selectedOrderType === "contra_produccion" ? "text-amber-700" : "text-red-600") : "text-emerald-700"}`}>
+                          <span className={`font-bold ${availableStock <= 0 ? "text-amber-700" : "text-emerald-700"}`}>
                             {availableStock.toLocaleString("es-BO")} un.
                           </span>
                         </span>
@@ -1579,10 +1709,10 @@ export default function PedidosPage() {
                           <span className="font-bold text-slate-700">{reservedSelectedBrick.toLocaleString("es-BO")} un.</span>
                         </span>
                         <span className="text-slate-300">|</span>
-                        {selectedOrderType === "stock" ? (
+                        {!isOutOfStock ? (
                           <span>
                             <span className="font-semibold text-slate-600">Libre Final: </span>
-                            <span className={`font-bold ${isOutOfStock ? "text-red-600" : "text-emerald-600"}`}>
+                            <span className="font-bold text-emerald-600">
                               {stockAfterOrder.toLocaleString("es-BO")} un.
                             </span>
                           </span>
@@ -1595,10 +1725,10 @@ export default function PedidosPage() {
                       </div>
                       <button
                         type="button"
-                        disabled={isOutOfStock || !requestedQuantity || requestedQuantity <= 0}
+                        disabled={!canAddItem}
                         onClick={handleAddItem}
                         className={`px-3 py-1.5 text-xs font-bold rounded-lg transition-colors flex items-center gap-1 shrink-0 ${
-                          isOutOfStock || !requestedQuantity || requestedQuantity <= 0
+                          !canAddItem
                             ? "bg-slate-200 text-slate-400 cursor-not-allowed"
                             : "bg-slate-800 hover:bg-slate-700 text-white cursor-pointer"
                         }`}
@@ -1608,9 +1738,46 @@ export default function PedidosPage() {
                     </div>
                   )}
                   {selectedBrickTypeId && isOutOfStock && (
-                    <div className="flex items-start gap-1.5 text-[11px] font-bold text-red-600 mt-2 bg-red-50 border border-red-200 px-3 py-2 rounded-lg">
-                      <AlertCircle className="w-4 h-4 shrink-0" />
-                      <span>Stock insuficiente en bodega — requiere programación de horneada o cambiar a &quot;Contra Producción (Preventa)&quot;.</span>
+                    <div className="mt-2">
+                      <div className="p-3 rounded-lg bg-amber-50/70 border border-amber-300 space-y-2.5 animate-in fade-in duration-150">
+                        <label className="inline-flex items-center gap-2 text-xs font-bold text-amber-950 cursor-pointer select-none">
+                          <input
+                            type="checkbox"
+                            checked={programarHorneado}
+                            onChange={(e) => setProgramarHorneado(e.target.checked)}
+                            className="accent-amber-600 w-4 h-4 rounded"
+                          />
+                          <span>Programar Horneado</span>
+                        </label>
+
+                        {programarHorneado && (
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                            <div>
+                              <label className="block text-[11px] font-semibold text-amber-950 mb-1">
+                                Fecha de Horneado *
+                              </label>
+                              <input
+                                type="date"
+                                value={hornoDate}
+                                onChange={(e) => setHornoDate(e.target.value)}
+                                className="w-full px-2.5 py-1.5 border border-amber-300 rounded-lg text-xs bg-white text-slate-800 focus:ring-2 focus:ring-amber-500"
+                              />
+                            </div>
+                            <div>
+                              <label className="block text-[11px] font-semibold text-amber-950 mb-1">
+                                Cantidad a Hornear *
+                              </label>
+                              <input
+                                type="number"
+                                min={1}
+                                value={hornoQty || ""}
+                                onChange={(e) => setHornoQty(Math.max(0, Number(e.target.value)))}
+                                className="w-full px-2.5 py-1.5 border border-amber-300 rounded-lg text-xs bg-white text-slate-800 font-semibold focus:ring-2 focus:ring-amber-500"
+                              />
+                            </div>
+                          </div>
+                        )}
+                      </div>
                     </div>
                   )}
                 </div>
@@ -1629,19 +1796,34 @@ export default function PedidosPage() {
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-100">
-                        {cartItems.map(item => (
-                          <tr key={item.id} className="bg-white">
-                            <td className="p-2.5 font-bold text-slate-700">{item.name}</td>
-                            <td className="p-2.5 text-right font-medium">{item.quantity.toLocaleString()}</td>
-                            <td className="p-2.5 text-right">Bs. {item.unitPrice.toLocaleString("es-BO", { minimumFractionDigits: 2 })}</td>
-                            <td className="p-2.5 text-right font-bold">Bs. {(item.quantity * item.unitPrice).toLocaleString("es-BO", { minimumFractionDigits: 2 })}</td>
-                            <td className="p-2.5 text-center">
-                               <button type="button" onClick={() => handleRemoveItem(item.id)} className="text-red-400 hover:text-red-600 p-1">
-                                 <Trash2 className="w-4 h-4" />
-                               </button>
-                            </td>
-                          </tr>
-                        ))}
+                        {cartItems.map(item => {
+                          const fmtHornoDate = item.hornoDate
+                            ? item.hornoDate.split("-").reverse().join("/")
+                            : "";
+                          return (
+                            <tr key={item.id} className="bg-white">
+                              <td className="p-2.5">
+                                <div className="font-bold text-slate-700">{item.name}</div>
+                                {item.isContraProduccion && (
+                                  <span className="inline-flex items-center gap-1 mt-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-900 border border-amber-200">
+                                    <Flame className="w-3 h-3 text-amber-600" />
+                                    {item.hornoDate && item.hornoQty
+                                      ? `Por producir • Horno: ${fmtHornoDate} • ${item.hornoQty.toLocaleString("es-BO")} un.`
+                                      : "Por producir"}
+                                  </span>
+                                )}
+                              </td>
+                              <td className="p-2.5 text-right font-medium">{item.quantity.toLocaleString()}</td>
+                              <td className="p-2.5 text-right">Bs. {item.unitPrice.toLocaleString("es-BO", { minimumFractionDigits: 2 })}</td>
+                              <td className="p-2.5 text-right font-bold">Bs. {(item.quantity * item.unitPrice).toLocaleString("es-BO", { minimumFractionDigits: 2 })}</td>
+                              <td className="p-2.5 text-center">
+                                 <button type="button" onClick={() => handleRemoveItem(item.id)} className="text-red-400 hover:text-red-600 p-1">
+                                   <Trash2 className="w-4 h-4" />
+                                 </button>
+                              </td>
+                            </tr>
+                          );
+                        })}
                       </tbody>
                       <tfoot className="bg-slate-50 border-t border-slate-200 font-bold">
                         <tr>
@@ -1691,24 +1873,33 @@ export default function PedidosPage() {
                       </select>
                     </div>
 
-                    {selectedPaymentStatus === "anticipo" && (
-                      <div>
-                        <label className="block text-xs font-semibold text-slate-700 mb-1">
-                          Monto Abonado (Bs.) *
-                        </label>
-                        <input
-                          {...register("amountPaid", { valueAsNumber: true })}
-                          type="number"
-                          min={0}
-                          max={cartTotal || undefined}
-                          step="0.01"
-                          className="w-full px-3 py-2 border border-amber-300 rounded-lg text-sm font-mono font-bold text-amber-800 bg-white focus:ring-2 focus:ring-orange-500"
-                        />
-                        <p className="text-[11px] text-amber-700 font-semibold mt-1">
-                          Saldo pendiente: Bs. {Math.max(0, cartTotal - (Number(currentAmountPaid) || 0)).toLocaleString("es-BO", { minimumFractionDigits: 2 })}
-                        </p>
-                      </div>
-                    )}
+                    {selectedPaymentStatus === "anticipo" && (() => {
+                      const paidVal = Number(currentAmountPaid) || 0;
+                      const diff = cartTotal - paidVal;
+                      return (
+                        <div>
+                          <label className="block text-xs font-semibold text-slate-700 mb-1">
+                            Monto Abonado (Bs.) *
+                          </label>
+                          <input
+                            {...register("amountPaid", { valueAsNumber: true })}
+                            type="number"
+                            min={0}
+                            step="0.01"
+                            className="w-full px-3 py-2 border border-amber-300 rounded-lg text-sm font-mono font-bold text-amber-800 bg-white focus:ring-2 focus:ring-orange-500"
+                          />
+                          {diff >= 0 ? (
+                            <p className="text-[11px] text-amber-700 font-semibold mt-1">
+                              Saldo pendiente: Bs. {diff.toLocaleString("es-BO", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                            </p>
+                          ) : (
+                            <p className="text-[11px] text-emerald-700 font-semibold mt-1">
+                              Saldo a favor: Bs. {Math.abs(diff).toLocaleString("es-BO", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                            </p>
+                          )}
+                        </div>
+                      );
+                    })()}
                   </div>
                 </div>
 

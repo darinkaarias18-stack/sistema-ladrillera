@@ -30,6 +30,7 @@ export default function ClientesPage() {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isDiscountModalOpen, setIsDiscountModalOpen] = useState(false);
   const [editingCustomer, setEditingCustomer] = useState<Customer | null>(null);
+  const [isSaving, setIsSaving] = useState(false);
   const [currentUserRole, setCurrentUserRole] = useState<string>("superadmin");
 
   // Formulario de nuevo/editar descuento por ciudad
@@ -178,37 +179,74 @@ export default function ClientesPage() {
     }
   };
 
-  const onSubmit = (data: CustomerInput) => {
-    if (editingCustomer) {
-      store.updateCustomer(editingCustomer.id, {
-        name: data.name,
-        tax_id: data.tax_id?.trim() || undefined,
-        phone: data.phone,
-        address: data.address,
-        city: data.city || "Santa Cruz",
-        department: data.department?.trim() || undefined,
+  const onSubmit = async (data: CustomerInput) => {
+    if (isSaving) return;
+    setIsSaving(true);
+
+    const payload = {
+      name: data.name,
+      tax_id: data.tax_id?.trim() || undefined,
+      phone: data.phone,
+      address: data.address,
+      city: data.city || "Santa Cruz",
+      department: data.department?.trim() || undefined,
+    };
+
+    try {
+      if (editingCustomer) {
+        const res = await supabaseSync.pushChangeDetailed(
+          "customers",
+          "update",
+          payload,
+          editingCustomer.id
+        );
+        if (!res.success && res.code) {
+          window.alert(`No se pudo actualizar el cliente en Supabase:\n\n${res.error || "Error desconocido"}`);
+          return;
+        }
+        store.updateCustomer(
+          editingCustomer.id,
+          (res.record as Partial<Customer>) || payload,
+          true
+        );
+      } else {
+        const newId =
+          typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+            ? crypto.randomUUID()
+            : undefined;
+        const newCustPayload = {
+          ...payload,
+          ...(newId ? { id: newId } : {}),
+          created_at: new Date().toISOString(),
+        };
+        const res = await supabaseSync.pushChangeDetailed(
+          "customers",
+          "insert",
+          newCustPayload,
+          newId
+        );
+        if (!res.success && res.code) {
+          window.alert(`No se pudo registrar el cliente en Supabase:\n\n${res.error || "Error desconocido"}`);
+          return;
+        }
+        const savedRecord = (res.record as Customer | undefined) || newCustPayload;
+        store.addCustomer(savedRecord, true);
+      }
+
+      setIsModalOpen(false);
+      setEditingCustomer(null);
+      reset({
+        name: "",
+        tax_id: "",
+        phone: "",
+        address: "",
+        city: "Santa Cruz",
+        department: "",
       });
-    } else {
-      store.addCustomer({
-        name: data.name,
-        tax_id: data.tax_id?.trim() || undefined,
-        phone: data.phone,
-        address: data.address,
-        city: data.city || "Santa Cruz",
-        department: data.department?.trim() || undefined,
-      });
+      loadData();
+    } finally {
+      setIsSaving(false);
     }
-    setIsModalOpen(false);
-    setEditingCustomer(null);
-    reset({
-      name: "",
-      tax_id: "",
-      phone: "",
-      address: "",
-      city: "Santa Cruz",
-      department: "",
-    });
-    loadData();
   };
 
   // Guardar descuento por ciudad
@@ -542,16 +580,22 @@ export default function ClientesPage() {
               <div className="pt-4 border-t border-slate-200 flex flex-col-reverse sm:flex-row sm:justify-end gap-3">
                 <button
                   type="button"
+                  disabled={isSaving}
                   onClick={() => setIsModalOpen(false)}
-                  className="px-6 py-2.5 text-sm bg-white border border-slate-300 text-slate-700 hover:bg-slate-50 font-semibold rounded-lg cursor-pointer"
+                  className="px-6 py-2.5 text-sm bg-white border border-slate-300 text-slate-700 hover:bg-slate-50 font-semibold rounded-lg cursor-pointer disabled:opacity-50"
                 >
                   Cancelar
                 </button>
                 <button
                   type="submit"
-                  className="px-7 py-2.5 text-sm bg-orange-600 hover:bg-orange-500 text-white font-bold rounded-lg shadow-sm cursor-pointer"
+                  disabled={isSaving}
+                  className="px-7 py-2.5 text-sm bg-orange-600 hover:bg-orange-500 text-white font-bold rounded-lg shadow-sm cursor-pointer disabled:opacity-60"
                 >
-                  {editingCustomer ? "Guardar Cambios" : "Guardar Cliente"}
+                  {isSaving
+                    ? "Guardando..."
+                    : editingCustomer
+                      ? "Guardar Cambios"
+                      : "Guardar Cliente"}
                 </button>
               </div>
             </div>

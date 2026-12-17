@@ -5,10 +5,12 @@ import { PageHeroBanner } from "@/components/layout/PageHeroBanner";
 import { store } from "@/lib/store";
 import {
   HornoCycle,
+  HornoStatus,
   BrickType,
   Employee,
   InventoryStock,
   InventoryMovement,
+  Order,
 } from "@/types/database.types";
 import { getTodayDateString } from "@/lib/dates";
 import { getCurrentUserSession } from "@/actions/auth";
@@ -27,6 +29,9 @@ import {
   History,
   ArrowDownCircle,
   ArrowUpCircle,
+  Pencil,
+  Trash2,
+  X,
 } from "lucide-react";
 
 const HORNO_CONFIGS = [
@@ -105,11 +110,41 @@ export default function HornosPage() {
   const [employees, setEmployees] = useState<Employee[]>([]);
   const [stock, setStock] = useState<InventoryStock[]>([]);
   const [movements, setMovements] = useState<InventoryMovement[]>([]);
+  const [orders, setOrders] = useState<Order[]>([]);
+  const [attendedOrderItems, setAttendedOrderItems] = useState<string[]>(() => {
+    if (typeof window === "undefined") return [];
+    try {
+      const saved = localStorage.getItem("erp_horno_attended_order_items");
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
+  });
+  const [hornoAssignments, setHornoAssignments] = useState<Record<string, string>>(() => {
+    if (typeof window === "undefined") return {};
+    try {
+      const saved = localStorage.getItem("erp_horno_order_assignments");
+      return saved ? JSON.parse(saved) : {};
+    } catch {
+      return {};
+    }
+  });
+  const [selectedHornoByItem, setSelectedHornoByItem] = useState<Record<string, string>>({});
   const [currentUser, setCurrentUser] = useState<{ id?: string; name?: string }>({});
 
   // Filtros de tabla inferior
   const [selectedHornoFilter, setSelectedHornoFilter] = useState<string>("todos");
   const [selectedStatusFilter, setSelectedStatusFilter] = useState<string>("todos");
+  const [editingRecord, setEditingRecord] = useState<{
+    id: string;
+    folio: string;
+    horno_number: string;
+    fecha: string;
+    brick_type_id: string;
+    cantidad: number;
+    cantidad_merma: number;
+    status: HornoStatus;
+  } | null>(null);
 
   const today = getTodayDateString();
 
@@ -140,6 +175,7 @@ export default function HornosPage() {
     setStock(store.getInventoryStock());
     setMovements(store.getInventoryMovements());
     setEmployees(store.getEmployees().filter((e) => e.active));
+    setOrders(store.getOrders());
 
     const defaultBrickId = availableBricks[0]?.id || "";
     if (defaultBrickId) {
@@ -296,6 +332,106 @@ export default function HornosPage() {
       totalCycles: cycles.length,
     };
   }, [hornoData, cycles]);
+
+  const availableHornos = useMemo(
+    () => hornoData.filter((h) => h.totalInProcess === 0).map((h) => h.config.name),
+    [hornoData]
+  );
+
+  const pendingHornoOrderItems = useMemo(() => {
+    const attendedSet = new Set(attendedOrderItems);
+    const result: Array<{
+      key: string;
+      orderCode: string;
+      customerName: string;
+      brickTypeId: string;
+      brickName: string;
+      quantity: number;
+      scheduledDate: string;
+      horno_asignado_id: string | null;
+    }> = [];
+
+    orders.forEach((o) => {
+      const opStatus =
+        o.operational_status ||
+        (o.order_type === "contra_produccion" ? "por_producir" : "listo_en_bodega");
+      const isPendingProduction =
+        o.status === "pendiente" &&
+        o.delivery_status !== "entregado" &&
+        o.delivery_status !== "cancelado" &&
+        (opStatus === "por_producir" || o.order_type === "contra_produccion");
+
+      if (!isPendingProduction) return;
+
+      const orderCode = `#${o.id.slice(-6).toUpperCase()}`;
+      const customerName = o.customer?.name || "Cliente";
+      const fallbackDate = o.delivery_date
+        ? o.delivery_date.split("-").reverse().join("/")
+        : "Por definir";
+
+      (o.items || []).forEach((it, idx) => {
+        const key = `${o.id}::${it.id || it.brick_type_id || idx}`;
+        if (attendedSet.has(key)) return;
+
+        const brickName =
+          it.brick_type?.name ||
+          brickTypes.find((b) => b.id === it.brick_type_id)?.name ||
+          "Ladrillo";
+
+        let scheduledQty = it.quantity || 0;
+        let scheduledDate = fallbackDate;
+
+        if (o.notes) {
+          const escaped = brickName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+          const match = o.notes.match(
+            new RegExp(`${escaped}:\\s*([\\d.,]+)\\s*un\\.\\s*\\([^•]*•\\s*(\\d{2}/\\d{2}/\\d{4})\\)`)
+          );
+          if (match) {
+            const parsedQty = Number(match[1].replace(/[.,]/g, ""));
+            if (parsedQty > 0) scheduledQty = parsedQty;
+            if (match[2]) scheduledDate = match[2];
+          }
+        }
+
+        result.push({
+          key,
+          orderCode,
+          customerName,
+          brickTypeId: it.brick_type_id,
+          brickName,
+          quantity: scheduledQty,
+          scheduledDate,
+          horno_asignado_id: hornoAssignments[key] || null,
+        });
+      });
+    });
+
+    return result;
+  }, [orders, brickTypes, attendedOrderItems, hornoAssignments]);
+
+  const handleAssignOrderToHorno = (key: string, hornoName: string) => {
+    if (!hornoName) return;
+    setHornoAssignments((prev) => {
+      const next = { ...prev, [key]: hornoName };
+      try {
+        localStorage.setItem("erp_horno_order_assignments", JSON.stringify(next));
+      } catch {}
+      return next;
+    });
+  };
+
+  const handleLoadAssignedOrderIntoCard = (
+    hornoName: string,
+    item: { brickTypeId: string; quantity: number }
+  ) => {
+    updateCardForm(hornoName, {
+      brickTypeId: item.brickTypeId,
+      cantidadPrimera: String(item.quantity),
+      cantidadEnhorne: String(item.quantity),
+      error: null,
+      success: null,
+    });
+  };
 
   // Unificar ciclos + movimientos diarios de hornos para que el historial siempre muestre todos los registros
   const allHistoryRows = useMemo(() => {
@@ -460,11 +596,36 @@ export default function HornosPage() {
         return;
       }
 
+      const completedKeys = pendingHornoOrderItems
+        .filter((it) => it.horno_asignado_id === hornoName && it.brickTypeId === form.brickTypeId)
+        .map((it) => it.key);
+
+      if (completedKeys.length > 0) {
+        setAttendedOrderItems((prev) => {
+          const next = Array.from(new Set([...prev, ...completedKeys]));
+          try {
+            localStorage.setItem("erp_horno_attended_order_items", JSON.stringify(next));
+          } catch {}
+          return next;
+        });
+        setHornoAssignments((prev) => {
+          const next = { ...prev };
+          completedKeys.forEach((k) => delete next[k]);
+          try {
+            localStorage.setItem("erp_horno_order_assignments", JSON.stringify(next));
+          } catch {}
+          return next;
+        });
+      }
+
       updateCardForm(hornoName, {
         cantidadPrimera: "",
         cantidadMerma: "0",
         error: null,
-        success: `Deshorne registrado: ${primera.toLocaleString("es-BO")} 1ra / ${merma.toLocaleString("es-BO")} merma.`,
+        success:
+          completedKeys.length > 0
+            ? `Deshorne registrado (${primera.toLocaleString("es-BO")} 1ra / ${merma.toLocaleString("es-BO")} merma) • Pedido marcado como Horneado / Completado.`
+            : `Deshorne registrado: ${primera.toLocaleString("es-BO")} 1ra / ${merma.toLocaleString("es-BO")} merma.`,
       });
       loadData();
     }
@@ -533,6 +694,98 @@ export default function HornosPage() {
             </div>
           </div>
         </div>
+
+        {/* Alerta compacta de pedidos pendientes de horneado */}
+        {pendingHornoOrderItems.length === 0 ? (
+          <div className="px-4 py-2.5 rounded-xl bg-emerald-50/70 border border-emerald-200/80 flex items-center gap-2 text-xs text-emerald-800 font-medium">
+            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+            <span>No hay pedidos pendientes de horneado.</span>
+          </div>
+        ) : (
+          <div className="p-4 rounded-xl bg-amber-50/90 border border-amber-300 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-xs font-bold text-amber-950">
+                <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
+                <span>Pedidos con stock insuficiente • Pendientes de horneado</span>
+              </div>
+              <span className="px-2.5 py-0.5 rounded-full bg-amber-200/90 text-amber-950 text-[11px] font-bold">
+                {pendingHornoOrderItems.length} {pendingHornoOrderItems.length === 1 ? "pendiente" : "pendientes"}
+              </span>
+            </div>
+
+            <div className="divide-y divide-amber-200/80 bg-white/80 rounded-lg border border-amber-200 overflow-hidden">
+              {pendingHornoOrderItems.map((item) => {
+                const chosenHorno =
+                  selectedHornoByItem[item.key] || availableHornos[0] || "";
+                return (
+                  <div
+                    key={item.key}
+                    className="px-3 py-2 flex flex-col lg:flex-row lg:items-center justify-between gap-2 text-xs"
+                  >
+                    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+                      {item.horno_asignado_id ? (
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-orange-100 text-orange-800 border border-orange-300">
+                          En {item.horno_asignado_id}
+                        </span>
+                      ) : (
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-900 border border-amber-300">
+                          Pendiente
+                        </span>
+                      )}
+                      <span className="font-bold text-slate-800">{item.brickName}</span>
+                      <span className="text-slate-300">•</span>
+                      <span className="font-semibold text-amber-900">
+                        {item.quantity.toLocaleString("es-BO")} un.
+                      </span>
+                      <span className="text-slate-300">•</span>
+                      <span className="text-slate-600">
+                        Horneado: <strong className="text-slate-800">{item.scheduledDate}</strong>
+                      </span>
+                      <span className="text-slate-300">•</span>
+                      <span className="text-slate-600">
+                        Pedido <strong className="text-slate-800">{item.orderCode}</strong> ({item.customerName})
+                      </span>
+                    </div>
+
+                    {!item.horno_asignado_id && (
+                      <div className="flex items-center gap-1.5 shrink-0 self-start lg:self-auto">
+                        <select
+                          value={chosenHorno}
+                          onChange={(e) =>
+                            setSelectedHornoByItem((prev) => ({
+                              ...prev,
+                              [item.key]: e.target.value,
+                            }))
+                          }
+                          disabled={availableHornos.length === 0}
+                          className="px-2 py-1 rounded-md text-[11px] font-semibold bg-white border border-amber-300 text-slate-800 focus:ring-2 focus:ring-amber-500 disabled:opacity-50"
+                        >
+                          {availableHornos.length === 0 ? (
+                            <option value="">Sin hornos disponibles</option>
+                          ) : (
+                            availableHornos.map((hName) => (
+                              <option key={hName} value={hName}>
+                                {hName} (Disponible)
+                              </option>
+                            ))
+                          )}
+                        </select>
+                        <button
+                          type="button"
+                          disabled={!chosenHorno || availableHornos.length === 0}
+                          onClick={() => handleAssignOrderToHorno(item.key, chosenHorno)}
+                          className="px-2.5 py-1 rounded-md text-[11px] font-bold bg-orange-600 hover:bg-orange-700 text-white transition-colors shrink-0 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                        >
+                          Enviar a Horno
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
 
         {/* Panel de Estado Visual de los 6 Hornos */}
         <div className="space-y-3">
@@ -618,6 +871,37 @@ export default function HornosPage() {
                             {it.brickName}: {it.quantity.toLocaleString("es-BO")}
                           </span>
                         ))}
+                      </div>
+                    )}
+
+                    {pendingHornoOrderItems.some((it) => it.horno_asignado_id === config.name) && (
+                      <div className="p-2.5 rounded-lg bg-amber-50 border border-amber-200 space-y-1.5">
+                        <div className="text-[10px] font-bold uppercase tracking-wider text-amber-900 flex items-center gap-1">
+                          <Flame className="w-3 h-3 text-amber-600" />
+                          <span>Pedidos Asignados a este Horno</span>
+                        </div>
+                        <div className="space-y-1.5">
+                          {pendingHornoOrderItems
+                            .filter((it) => it.horno_asignado_id === config.name)
+                            .map((assigned) => (
+                              <div
+                                key={assigned.key}
+                                className="flex items-center justify-between gap-2 bg-white/90 px-2 py-1.5 rounded border border-amber-200/80 text-[11px]"
+                              >
+                                <span className="text-slate-700 font-medium leading-tight">
+                                  Pedido <strong>{assigned.orderCode}</strong> • {assigned.customerName} • {assigned.brickName} •{" "}
+                                  <strong>{assigned.quantity.toLocaleString("es-BO")} un.</strong>
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() => handleLoadAssignedOrderIntoCard(config.name, assigned)}
+                                  className="px-2 py-0.5 rounded bg-amber-600 hover:bg-amber-700 text-white text-[10px] font-bold shrink-0 cursor-pointer"
+                                >
+                                  Cargar datos
+                                </button>
+                              </div>
+                            ))}
+                        </div>
                       </div>
                     )}
                   </div>
@@ -898,12 +1182,13 @@ export default function HornosPage() {
                   <th className="py-3 px-4 text-right">Cantidad Ingresado</th>
                   <th className="py-3 px-4 text-right">Merma</th>
                   <th className="py-3 px-4 text-center">Estado</th>
+                  <th className="py-3 px-4 text-center">Acciones</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {filteredCycles.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="py-8 text-center text-slate-400">
+                    <td colSpan={7} className="py-8 text-center text-slate-400">
                       No se encontraron registros de hornos con los filtros seleccionados.
                     </td>
                   </tr>
@@ -934,6 +1219,42 @@ export default function HornosPage() {
                             <CheckCircle2 className="w-3 h-3 mr-0.5 text-emerald-600" /> Finalizado
                           </span>
                         </td>
+                        <td className="py-3.5 px-4 text-center">
+                          <div className="inline-flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setEditingRecord({
+                                  id: c.id,
+                                  folio: c.folio,
+                                  horno_number: c.horno_number,
+                                  fecha: c.fecha_salida || c.fecha_ingreso || today,
+                                  brick_type_id: c.brick_type_id,
+                                  cantidad: cantidadMostrar,
+                                  cantidad_merma: c.cantidad_merma || 0,
+                                  status: c.status,
+                                })
+                              }
+                              className="p-1.5 rounded-lg bg-slate-100 hover:bg-blue-100 text-slate-600 hover:text-blue-700 transition cursor-pointer"
+                              title="Editar registro"
+                            >
+                              <Pencil className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (window.confirm(`¿Eliminar el registro ${c.folio} (${c.horno_number}) del historial?`)) {
+                                  store.deleteHornoCycleRecord(c.id);
+                                  loadData();
+                                }
+                              }}
+                              className="p-1.5 rounded-lg bg-slate-100 hover:bg-rose-100 text-slate-600 hover:text-rose-700 transition cursor-pointer"
+                              title="Eliminar registro"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </td>
                       </tr>
                     );
                   })
@@ -943,6 +1264,122 @@ export default function HornosPage() {
           </div>
         </div>
       </div>
+
+      {editingRecord && (
+        <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-md overflow-hidden">
+            <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+              <div>
+                <h3 className="font-bold text-slate-900 text-sm">Editar Registro de Horno</h3>
+                <p className="text-[11px] text-slate-500 font-mono">{editingRecord.folio}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setEditingRecord(null)}
+                className="text-slate-400 hover:text-slate-600 cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                store.updateHornoCycleRecord(editingRecord.id, {
+                  horno_number: editingRecord.horno_number,
+                  fecha: editingRecord.fecha,
+                  brick_type_id: editingRecord.brick_type_id,
+                  cantidad: Math.max(0, Number(editingRecord.cantidad) || 0),
+                  cantidad_merma: Math.max(0, Number(editingRecord.cantidad_merma) || 0),
+                  status: editingRecord.status,
+                });
+                setEditingRecord(null);
+                loadData();
+              }}
+              className="p-5 space-y-3.5 text-xs"
+            >
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Horno</label>
+                  <select
+                    value={editingRecord.horno_number}
+                    onChange={(e) => setEditingRecord({ ...editingRecord, horno_number: e.target.value })}
+                    className="w-full px-3 py-2 border border-slate-200 rounded-lg bg-white"
+                  >
+                    {HORNO_CONFIGS.map((h) => (
+                      <option key={h.name} value={h.name}>
+                        {h.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Fecha</label>
+                  <input
+                    type="date"
+                    value={editingRecord.fecha}
+                    onChange={(e) => setEditingRecord({ ...editingRecord, fecha: e.target.value })}
+                    className="w-full px-3 py-2 border border-slate-200 rounded-lg bg-white"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">Tipo de Ladrillo</label>
+                <select
+                  value={editingRecord.brick_type_id}
+                  onChange={(e) => setEditingRecord({ ...editingRecord, brick_type_id: e.target.value })}
+                  className="w-full px-3 py-2 border border-slate-200 rounded-lg bg-white"
+                >
+                  {brickTypes.map((b) => (
+                    <option key={b.id} value={b.id}>
+                      {b.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Cantidad</label>
+                  <input
+                    type="number"
+                    min={0}
+                    value={editingRecord.cantidad}
+                    onChange={(e) => setEditingRecord({ ...editingRecord, cantidad: Number(e.target.value) })}
+                    className="w-full px-3 py-2 border border-slate-200 rounded-lg bg-white font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Merma</label>
+                  <input
+                    type="number"
+                    min={0}
+                    value={editingRecord.cantidad_merma}
+                    onChange={(e) => setEditingRecord({ ...editingRecord, cantidad_merma: Number(e.target.value) })}
+                    className="w-full px-3 py-2 border border-slate-200 rounded-lg bg-white font-mono"
+                  />
+                </div>
+              </div>
+
+              <div className="pt-2 flex justify-end gap-2 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => setEditingRecord(null)}
+                  className="px-4 py-2 text-xs font-semibold text-slate-600 hover:text-slate-800 cursor-pointer"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-2 text-xs font-bold bg-orange-600 hover:bg-orange-700 text-white rounded-lg cursor-pointer"
+                >
+                  Guardar Cambios
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

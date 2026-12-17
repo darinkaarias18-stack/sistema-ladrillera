@@ -89,7 +89,9 @@ export const ROLE_PERMISSIONS: Record<UserRole, PermissionAction[]> = {
     "deliveries.view",
     "deliveries.manage",
     "inventory.view",
+    "inventory.manage",
     "sales.view",
+    "sales.create",
     "reports.view",
   ],
   cajero: [
@@ -213,7 +215,14 @@ export function canAccessRoute(
 export function canEditOrDelete(role?: UserRole | string | null): boolean {
   if (!role) return false;
   const normalized = role.toLowerCase();
-  return normalized === "superadmin" || normalized === "admin" || normalized === "cajero" || normalized === "cajera";
+  return (
+    normalized === "superadmin" ||
+    normalized === "admin" ||
+    normalized === "cajero" ||
+    normalized === "cajera" ||
+    normalized === "entrega_recepcion" ||
+    normalized === "almacenero"
+  );
 }
 
 /**

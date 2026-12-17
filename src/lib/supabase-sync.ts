@@ -32,6 +32,8 @@ class SupabaseSyncEngine {
   private counts: Record<string, number> = {};
   private listeners: Set<SyncListener> = new Set();
   private isSyncing = false;
+  private inFlightPushes = 0;
+  private lastPushStartedAt = 0;
   private autoSyncIntervalId: ReturnType<typeof setInterval> | null = null;
   private isInitialized = false;
 
@@ -112,22 +114,67 @@ class SupabaseSyncEngine {
     const queue = this.getQueue();
     if (queue.length === 0) return true;
 
+    const validQueue = queue.filter((q) => Boolean(q.table && q.action));
+    if (validQueue.length === 0) {
+      this.saveQueue([]);
+      return true;
+    }
+
     try {
       const res = await fetch("/api/sync", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ operations: queue.map(q => ({
-          table: q.table,
-          action: q.action,
-          data: q.data,
-          id: q.recordId,
-          match: q.match
-        })) })
+        body: JSON.stringify({
+          operations: validQueue.map((q) => ({
+            table: q.table,
+            action: q.action,
+            data: q.data,
+            id: q.recordId,
+            match: q.match,
+          })),
+        }),
       });
 
       const json = await res.json().catch(() => null);
       if (res.ok && json?.success) {
         this.saveQueue([]);
+        this.status = "synced";
+        this.lastError = null;
+        this.notify();
+        return true;
+      }
+
+      // Si el servidor devolvió resultados por operación, descartar las exitosas y las que
+      // fallaron permanentemente con 400 (UUID inválido, duplicado 23505, registro inexistente PGRST116, etc.)
+      // para evitar un bucle infinito de reintentos que bloquea el sync.
+      const results = Array.isArray(json?.results) ? json.results : null;
+      if (results && results.length === validQueue.length) {
+        const remaining: QueuedOperation[] = [];
+        validQueue.forEach((op, idx) => {
+          const r = results[idx] as { success?: boolean; httpStatus?: number; error?: string; code?: string } | undefined;
+          if (r?.success) return;
+          if (r?.httpStatus === 400 || res.status === 400) {
+            console.warn(
+              `[Sync] Descartando operación en cola (${op.table}/${op.action}) por error permanente 400:`,
+              r?.error || r?.code
+            );
+            return;
+          }
+          remaining.push(op);
+        });
+        this.saveQueue(remaining);
+        if (remaining.length === 0) {
+          this.status = "synced";
+          this.lastError = null;
+          this.notify();
+          return true;
+        }
+      } else if (res.status === 400) {
+        console.warn("[Sync] Descartando cola pendiente por error permanente 400:", json?.error);
+        this.saveQueue([]);
+        this.status = "synced";
+        this.lastError = null;
+        this.notify();
         return true;
       }
 
@@ -155,8 +202,9 @@ class SupabaseSyncEngine {
    * Actualiza el store y almacena en caché local para persistencia.
    */
   public async pullFromSupabase(): Promise<boolean> {
-    if (this.isSyncing) return false;
+    if (this.isSyncing || this.inFlightPushes > 0) return false;
     this.isSyncing = true;
+    const pullStartedAt = Date.now();
     this.status = "syncing";
     this.notify();
 
@@ -178,6 +226,11 @@ class SupabaseSyncEngine {
       const json = await response.json();
       if (!json.success || !json.data) {
         throw new Error(json.error || "Formato de respuesta inválido");
+      }
+
+      // Si ocurrió un PUSH mientras el GET estaba en vuelo, no sobrescribir los cambios locales recientes
+      if (this.inFlightPushes > 0 || this.lastPushStartedAt > pullStartedAt) {
+        return true;
       }
 
       const data = json.data;
@@ -236,6 +289,8 @@ class SupabaseSyncEngine {
     recordId?: string,
     match?: Record<string, unknown>
   ): Promise<{ success: boolean; error?: string; code?: string; record?: unknown }> {
+    this.inFlightPushes++;
+    this.lastPushStartedAt = Date.now();
     try {
       const res = await fetch("/api/sync", {
         method: "POST",
@@ -306,6 +361,8 @@ class SupabaseSyncEngine {
         );
       }
       return { success: false, error: msg };
+    } finally {
+      this.inFlightPushes = Math.max(0, this.inFlightPushes - 1);
     }
   }
 
